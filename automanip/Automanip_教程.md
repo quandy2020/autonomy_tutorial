@@ -161,9 +161,9 @@
 
 ### 问题 · 图 1-1 两个子包
 
-![规划栈借鉴 MoveIt 的分层：model/ 管 URDF/SRDF 与正运动学，motion/ 分碰撞、动力学、执行、运动学、场景与伺服，dispatch/ 提供动作服务与 MoveGroup 风格接口。](images/diag_amp_1_1.png)
+![规划栈借鉴 MoveIt 分层：model/ 管 URDF/SRDF 与正运动学，motion/ 分碰撞、动力学、执行与伺服，dispatch/ 提供动作服务与 MoveGroup 风格接口。](images/diag_amp_1_1.png)
 
-**读图结论**：规划栈借鉴 MoveIt 的分层：model/ 管 URDF/SRDF 与正运动学，motion/ 分碰撞、动力学、执行、运动学、场景与伺服，dispatch/ 提供动作服务与 MoveGroup 风格接口。
+**读图结论**：规划栈借鉴 MoveIt 分层：model/ 管 URDF/SRDF 与正运动学，motion/ 分碰撞、动力学、执行与伺服，dispatch/ 提供动作服务与 MoveGroup 风格接口。
 
 *自制图：依据 docs/source/09_Control 与 automanip 源码整理*
 
