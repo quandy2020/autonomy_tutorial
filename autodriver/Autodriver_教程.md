@@ -11,7 +11,7 @@
 
 ## 导读
 
-你关心的是四件事：没有硬件能不能先联调、接了真底盘要改哪几行配置、加一个传感器动哪里、指令为什么被拒。教程按这四件事展开：先看三个域的分工与分层表，再走一遍传感热路径与安全门控的六类裁决，然后看三种 backend 与启动顺序，最后是构建与失败模式总表。 本册为图解版：目录后的八张图先回答六个问题（是什么 / 解决什么问题 / 有什么好处 / 给谁用 / 怎么用 / 和谁配合）并给出使用者导航；正文每一节都是「一张图 + 一句结论」，详细解读与源码落点写在图下正文与讲稿备注里，只有命令与代码保留文字页。
+你关心的是四件事：没有硬件能不能先联调、接了真底盘要改哪几行配置、加一个传感器动哪里、指令为什么被拒。教程按这四件事展开：先看三个域的分工与分层表，再走一遍传感热路径与安全门控的五道裁决，然后看三种 backend 与启动顺序，最后是构建与失败模式总表。 本册为图解版：目录后的八张图先回答六个问题（是什么 / 解决什么问题 / 有什么好处 / 给谁用 / 怎么用 / 和谁配合）并给出使用者导航；正文每一节都是「一张图 + 一句结论」，详细解读与源码落点写在图下正文与讲稿备注里，只有命令与代码保留文字页。
 
 ## 如何使用本教材
 
@@ -52,7 +52,7 @@
 2. [第 2 章 九层链路怎样把配置变成发布？](#第-2-章-九层链路怎样把配置变成发布)
    - 分层表、传感与本体路径、Registry、Component/DAG、启动顺序
 3. [第 3 章 autodriver_hardware.yaml 的字段如何合并？](#第-3-章-autodriver_hardwareyaml-的字段如何合并)
-   - 路径解析、顶层结构、进程级字段、params_file 合并顺序、chassis 与 joy
+   - 路径解析、顶层结构、进程级字段、params_file、chassis/joy
 4. [第 4 章 传感器样本怎样从采集走到两条发布车道？](#第-4-章-传感器样本怎样从采集走到两条发布车道)
    - 热路径、对齐旁路、样本类型、双通道发布、分模态路径、运动补偿
 5. [第 5 章 为什么安全门控必须在厂商驱动之前？](#第-5-章-为什么安全门控必须在厂商驱动之前)
@@ -80,7 +80,7 @@
 
 *自制图：依据 docs/source/04_Running 与 autodriver 源码整理*
 
-链路：配置 YAML（路径解析 顶层三条硬规则） → 编排（SensorManager 按 enable Attach） → Registry（backend 名 → Creator dlopen 插件） → Driver（采集线程解析 构造样本） → SampleSink（双通道有界队列 独立发布线程）。五条特征：三个域——传感域 / 本体域 / 手柄域，边界清晰；三种 backend——stub / jetauto / l1w，配置切换；八个底盘通道——方向、类型、默认名、说明一目了然；五道安全门控——限速、去横向、看门狗，两类判决：拒绝与裁剪；双通道发布——kLowLatencyLane / kHighBandwidthLane 两条车道。关键数字：3 个域——传感域 · 本体域 · 手柄域；8 个底盘通道——方向、类型、默认名、说明；5 道门控——挡在厂商 SDK 之前，拒绝或裁剪。边界：不做 ROS 节点包装；底盘不链 autonomy/vehicle；核心库零重型 SDK 依赖。
+链路：配置 YAML（路径解析 顶层三条硬规则） → 编排（SensorManager 按 enable Attach） → Registry（backend 名 → Creator dlopen 插件） → Driver（采集线程解析 构造样本） → SampleSink（双通道有界队列 独立发布线程）。五条特征：三个域——传感域 / 本体域 / 手柄域，边界清晰；三种 backend——stub / jetauto / l1w，配置切换；八个底盘通道——方向、类型、默认名、说明一目了然；五道安全门控——时间戳校验、解锁检查、运动学可行性、速度限幅、看门狗，两类判决：拒绝与裁剪；双通道发布——kLowLatencyLane / kHighBandwidthLane 两条车道。关键数字：3 个域——传感域 · 本体域 · 手柄域；8 个底盘通道——方向、类型、默认名、说明；5 道门控——挡在厂商 SDK 之前，拒绝或裁剪。边界：不做 ROS 节点包装；底盘不链 autonomy/vehicle；核心库零重型 SDK 依赖。
 
 ### 导读 · 图 0-3 解决什么问题：硬件接入的六个现场，每个坑对应一条机制
 
@@ -100,7 +100,7 @@
 
 *自制图：依据 docs/source/04_Running 与 autodriver 源码整理*
 
-六条收益：三个域——传感域 / 本体域 / 手柄域，边界清晰；三种 backend——stub / jetauto / l1w，配置切换；八个底盘通道——方向、类型、默认名、说明一目了然；五道安全门控——限速、去横向、看门狗，两类判决：拒绝与裁剪；双通道发布——kLowLatencyLane / kHighBandwidthLane 两条车道；可扩展——Registry 宏注册，支持别名与覆盖。代价：厂商 SDK 缺失时对应 Create 返回 nullptr；RangeModule 仅 Attach 占位。
+六条收益：三个域——传感域 / 本体域 / 手柄域，边界清晰；三种 backend——stub / jetauto / l1w，配置切换；八个底盘通道——方向、类型、默认名、说明一目了然；五道安全门控——时间戳校验、解锁检查、运动学可行性、速度限幅、看门狗，两类判决：拒绝与裁剪；双通道发布——kLowLatencyLane / kHighBandwidthLane 两条车道；可扩展——Registry 宏注册，支持别名与覆盖。代价：厂商 SDK 缺失时对应 Create 返回 nullptr；RangeModule 仅 Attach 占位。
 
 ### 导读 · 图 0-5 给谁用：六类角色，各看各的一张图
 
@@ -120,7 +120,7 @@
 
 *自制图：依据 docs/source/04_Running 与 autodriver 源码整理*
 
-四条路径（入口 → 通过判据）：1 无硬件先联调——backend: stub 差分积分，入口 config: backend: stub / launch stub，通过判据「差分积分出位姿」；2 接真底盘——jetauto / l1w + launch，入口 backend: jetauto / 对应 launch，通过判据「状态回写到 /odom」；3 加一个传感器——配置启用条目 + Driver，入口 YAML enable 条目 / Registry 注册 Driver，通过判据「channel list 有新通道」；4 调安全门控——限速、去横向、看门狗，入口 max_linear / max_angular / watchdog_ms，通过判据「超限被裁剪或零速」。所有路径的前提：先确认配置里的 backend 名与插件存在，再启动。
+四条路径（入口 → 通过判据）：1 无硬件先联调——backend: stub 差分积分，入口 config: backend: stub / launch stub，通过判据「差分积分出位姿」；2 接真底盘——jetauto / l1w + launch，入口 backend: jetauto / 对应 launch，通过判据「状态回写到 /odom」；3 加一个传感器——配置启用条目 + Driver，入口 YAML enable 条目 / Registry 注册 Driver，通过判据「channel list 有新通道」；4 调安全门控——五道裁决：时间戳校验、解锁检查、运动学可行性、速度限幅、看门狗，入口 max_linear / max_angular / watchdog_ms，通过判据「超限被裁剪或零速」。所有路径的前提：先确认配置里的 backend 名与插件存在，再启动。
 
 ### 导读 · 图 0-7 和谁配合：Autodriver 是硬件与通道之间的那一层
 
@@ -243,7 +243,7 @@ autodriver 的定位一句话：YAML 配置 → 采集/执行 → Autolink。Mod
 - **Registry**：backend 名 → Creator，宏注册，支持别名与覆盖。
 - **Component**：autolink::Component<> 运行时，按故障域拆进程。
 - **SampleSink**：默认 bridge::Publisher，双通道有界队列发布。
-- **SafetyGate**：限速、去横向、看门狗，位于厂商 SDK 之前。
+- **SafetyGate**：五道裁决（时间戳校验、解锁检查、运动学可行性、速度限幅、看门狗），位于厂商 SDK 之前。
 
 ---
 
@@ -264,7 +264,7 @@ autodriver 的定位一句话：YAML 配置 → 采集/执行 → Autolink。Mod
 **验证判据**
 
 - ✓ 说出三个域各自负责什么
-- ✓ 对照图 1-3 说出三条非目标
+- ✓ 对照图 1-3 说出非目标与边界
 - ✓ 在图 1-4 找到产物与组件
 
 **本章总结**
@@ -290,7 +290,7 @@ autodriver 是硬件 HAL：把厂商 SDK 封进可插拔 Driver，对上只暴�
 | 前置知识 | 第 1 章定位；插件、进程与 DAG 基础 |
 | 核心概念 | 九层链路 · 传感与本体路径 · Registry · Component / DAG · 启动与停止顺序 |
 | 机制 | 越靠上越稳定、越靠下越易变；加厂商只动驱动层与 Registry；启动按依赖顺序，停止严格逆序。 |
-| 案例 | 动图 2-8 展示 CLI 启动六步，动图 2-9 展示停止逆序，图 2-5 给出 Registry 机制。 |
+| 案例 | 动图 2-8 展示 CLI 启动六步，动图 2-10 展示停止逆序，图 2-5 给出 Registry 机制。 |
 
 > 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 5/6：问题✓ 直觉○ 形式化✓ 例子✓ 边界✓ 验证✓ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
@@ -326,7 +326,7 @@ autodriver 是硬件 HAL：把厂商 SDK 封进可插拔 Driver，对上只暴�
 
 *自制图：依据 autodriver/docs/source/guide/architecture.md 与源码整理*
 
-Autodriver 按三个域组织。传感域负责采集到发布：SensorManager 按 enable 条目并发 AttachSensor；SensorModule 按模态选择 Registry 并构造 unique_ptr<SensorSample>，提供 Attach / Sample / Detach / Diagnostic 四个钩子；BackendRegistry 把 backend 名映射到 Creator，必要时 dlopen 厂商插件；SensorDriver 在采集线程解析字节或帧（串口 / CAN / SDK，重连后回调 AfterConnect）；bridge::Publisher 做双车道发布——kLowLatencyLane 走 IMU、GPS、雷达、Odom 等小消息，kHighBandwidthLane 走相机图像与 3D 点云，双车道各有有界队列，丢帧统计上报 /diagnostics。本体域负责指令到状态：/cmd_vel、/chassis/mode、/chassis/tool 进来先过 SafetyGate（限幅、横向、原地转、看门狗、时间戳、解锁六类裁决），再交给 ChassisDriver（stub 差分积分 / jetauto 麦轮或差速 / l1w 轮腿，均自注册），状态回写 /robot_state、/odom、/robot_event、/chassis/mode_state、/chassis/capability。手柄域负责遥控：DualSense 经 JoyComponent 发布 /joy，JoyTeleop 生成 /cmd_vel 并先于传感启动，保证雷达 SDK 阻塞时仍能遥控。顶层配置由 autodriver_hardware.yaml 与 params_file 经 loaders 合并成 Config，各组件只读、不互相写。安全门控默认线速度 1.0 m/s（示例 0.6）、角速度 1.5 rad/s（示例 1.2）、watchdog_ms 200、command_max_age_ms 0（关闭）、require_arm false。
+Autodriver 按三个域组织。传感域负责采集到发布：SensorManager 按 enable 条目并发 AttachSensor；SensorModule 按模态选择 Registry 并构造 unique_ptr<SensorSample>，提供 Attach / Sample / Detach / Diagnostic 四个钩子；BackendRegistry 把 backend 名映射到 Creator，必要时 dlopen 厂商插件；SensorDriver 在采集线程解析字节或帧（串口 / CAN / SDK，重连后回调 AfterConnect）；bridge::Publisher 做双车道发布——kLowLatencyLane 走 IMU、GPS、雷达、Odom 等小消息，kHighBandwidthLane 走相机图像与 3D 点云，双车道各有有界队列，丢帧统计上报 /diagnostics。本体域负责指令到状态：/cmd_vel、/chassis/mode、/chassis/tool 进来先过 SafetyGate（时间戳校验、解锁检查、运动学可行性、速度限幅、看门狗五道裁决），再交给 ChassisDriver（stub 差分积分 / jetauto 麦轮或差速 / l1w 轮腿，均自注册），状态回写 /robot_state、/odom、/robot_event、/chassis/mode_state、/chassis/capability。手柄域负责遥控：DualSense 经 JoyComponent 发布 /joy，JoyTeleop 生成 /cmd_vel 并先于传感启动，保证雷达 SDK 阻塞时仍能遥控。顶层配置由 autodriver_hardware.yaml 与 params_file 经 loaders 合并成 Config，各组件只读、不互相写。安全门控默认线速度 1.0 m/s（示例 0.6）、角速度 1.5 rad/s（示例 1.2）、watchdog_ms 200、command_max_age_ms 0（关闭）、require_arm false。
 
 ### 形式化 · 图 2-3 传感路径
 
@@ -348,9 +348,9 @@ Autodriver 按三个域组织。传感域负责采集到发布：SensorManager �
 
 ### 形式化 · 图 2-4 本体路径（消息体 = vehicle_msgs）
 
-![限速、cmd_vel 看门狗、周期发布都在 ChassisManager 内完成，不经过 SampleSink。](images/diag_adr_2_4.png)
+![五道安全门控、cmd_vel 看门狗、周期发布都在 ChassisManager 内完成，不经过 SampleSink。](images/diag_adr_2_4.png)
 
-**读图结论**：限速、cmd_vel 看门狗、周期发布都在 ChassisManager 内完成，不经过 SampleSink。
+**读图结论**：五道安全门控、cmd_vel 看门狗、周期发布都在 ChassisManager 内完成，不经过 SampleSink。
 
 *自制图：依据 docs/source/04_Running 与 autodriver 源码整理*
 
@@ -358,7 +358,7 @@ Autodriver 按三个域组织。传感域负责采集到发布：SensorManager �
 
 1. **YAML** — 根级 chassis: 块，与传感列表分离。
 2. **ChassisManager** — 订阅 /cmd_vel、/chassis/mode、/chassis/tool。
-3. **SafetyGate** — 限速、去横向、看门狗、时间戳校验。
+3. **SafetyGate** — 时间戳校验、解锁检查、运动学可行性、速度限幅、看门狗五道裁决，位于驱动之前。
 4. **ChassisDriver** — ApplyVelocityCommand / ApplyLocomotionIntent / ApplyToolCommand。
 5. **ReadChassisState** — 驱动读回硬件状态，只填硬件字段。
 6. **状态发布** — Manager 补全模式名与里程计，写 /robot_state、/odom、/robot_event。
@@ -452,7 +452,7 @@ REGISTER_CHASSIS_BACKEND(mybot, "mybot", CreateMyBotDriver, "mybot-v1");
 
 *自制图：依据 autodriver/docs/source/guide/lifecycle.md 与 main.cpp 整理*
 
-动图按依赖从底到顶点亮单进程 CLI（main.cpp）的六步启动：① LoadConfig——解析 YAML 与 params_file 生成 Config，参数错在入口就暴露，YAML 解析失败直接退出、不进入任何线程；② Publisher::Initialize——先建 Autolink Node 与 Writer，后续组件才有处注册，通道名冲突或拓扑未就绪在这里报错；③ ChassisManager::Start——chassis.enable=false 时为 no-op，不阻塞传感启动，backend 名拼错或厂商库缺失时在这里报未知 backend；④ JoyTeleop::Start——先于传感启动，雷达 SDK 初始化可能阻塞数秒时仍能遥控，操作员随时可用 /cmd_vel 接管；⑤ SensorManager——SetSampleSink → Initialize → Start，多传感器并发 Attach，任一传感 Create 返回 nullptr 即该路缺失，全部 disable 报 no enabled sensors；⑥ PoseFeeder::Start——只在配置了 compensator.pose_channel 时才工作，为空即 no-op。六步起完等待 SIGINT / SIGTERM；停止按严格逆序（见动图 2-9）。--pair-joy 在 Run() 之前分支，不经过这条启动序列。
+动图按依赖从底到顶点亮单进程 CLI（main.cpp）的六步启动：① LoadConfig——解析 YAML 与 params_file 生成 Config，参数错在入口就暴露，YAML 解析失败直接退出、不进入任何线程；② Publisher::Initialize——先建 Autolink Node 与 Writer，后续组件才有处注册，通道名冲突或拓扑未就绪在这里报错；③ ChassisManager::Start——chassis.enable=false 时为 no-op，不阻塞传感启动，backend 名拼错或厂商库缺失时在这里报未知 backend；④ JoyTeleop::Start——先于传感启动，雷达 SDK 初始化可能阻塞数秒时仍能遥控，操作员随时可用 /cmd_vel 接管；⑤ SensorManager——SetSampleSink → Initialize → Start，多传感器并发 Attach，任一传感 Create 返回 nullptr 即该路缺失，全部 disable 报 no enabled sensors；⑥ PoseFeeder::Start——只在配置了 compensator.pose_channel 时才工作，为空即 no-op。六步起完等待 SIGINT / SIGTERM；停止按严格逆序（见动图 2-10）。--pair-joy 在 Run() 之前分支，不经过这条启动序列。
 
 ### 边界 · 图 2-9 深入：CLI 启动与停止的次序依据
 
@@ -475,7 +475,7 @@ REGISTER_CHASSIS_BACKEND(mybot, "mybot", CreateMyBotDriver, "mybot-v1");
 | 5 | SensorManager | SetSampleSink → Initialize → Start，多传感器并发 Attach | 任一传感 Create 返回 nullptr 即该路缺失；全 disable 报 no enabled sensors |
 | 6 | PoseFeeder::Start | 补偿器需要位姿时才启用；pose_channel 为空即 no-op | 通道名写错时位姿不进补偿器，点云运动补偿失真 |
 
-### 验证 · 动图 2-9 动图：停止严格逆序，最后才停执行器
+### 验证 · 动图 2-10 动图：停止严格逆序，最后才停执行器
 
 ![启动 ①→⑥ 从上到下；停止 停1→停4 反向收：先停高位数据源，最后才停底盘](images/gif_ad_stop.gif)
 
@@ -491,22 +491,22 @@ REGISTER_CHASSIS_BACKEND(mybot, "mybot", CreateMyBotDriver, "mybot-v1");
 
 ~~~text
 autodriver/
-├── autodriver/            # 传感 HAL + joy + bridge + 插件加载器
+├── autodriver/    # 传感 HAL + joy + bridge + 插件加载器
 │   ├── config_loader{,_sensor,_chassis,_joy}.cpp
 │   ├── backend_plugin_loader.{hpp,cpp}
 │   ├── sensor_manager.*  modules.cpp
-│   ├── bridge/            # Publisher · PoseFeeder · SensorComponent
-│   ├── joy/               # DualSense · JoyComponent
+│   ├── bridge/      # Publisher · PoseFeeder · SensorComponent
+│   ├── joy/         # DualSense · JoyComponent
 │   └── camera/ lidar/ imu/ gps/ radar/ microphone/ …
-├── chassis/               # stub · jetauto · l1w + ChassisManager
-├── dag/                   # sensors · lidar · camera · peripherals · joy · chassis_*
-├── launch/                # l1w.launch · jetauto.launch · autodriver.launch
+├── chassis/         # stub · jetauto · l1w + ChassisManager
+├── dag/             # sensors · lidar · camera · peripherals · joy · chassis_*
+├── launch/          # l1w.launch · jetauto.launch · autodriver.launch
 ├── config/  docs/  test/  scripts/  thirdparty/
 ~~~
 
 **要点**
 
-- 核心库 libautodriver.so 不依赖重型厂商 SDK
+- 核心库零重型 SDK 依赖
 - 厂商插件按需 dlopen，缺 SDK 时 Create 返回 nullptr
 - chassis/ 与 autonomy/vehicle 解耦，消息体用 vehicle_msgs
 - docs/ 下 guide 与 sensor 手册随代码维护
@@ -522,7 +522,7 @@ autodriver/
 | 约束 / 问题 | 设计响应 | 验证方式 |
 |---|---|---|
 | 厂商可插拔 | Registry 注册 + 驱动层下沉 | 图 2-5 与代码页注册核对 |
-| 启停不泄漏 | 启动顺序与严格逆序停止 | 动图 2-8 / 2-9 对照 |
+| 启停不泄漏 | 启动顺序与严格逆序停止 | 动图 2-8 / 2-10 对照 |
 
 **常见误解**
 
@@ -549,7 +549,7 @@ autodriver/
 
 ## 第 3 章 autodriver_hardware.yaml 的字段如何合并？
 
-*路径解析、顶层结构、进程级字段、params_file 合并顺序与 chassis / joy 配置*
+*路径解析、顶层结构、进程级字段、params_file 合并顺序与 chassis/joy 配置*
 
 | 章节要素 | 内容 |
 |---|---|
@@ -836,9 +836,9 @@ sensors:
 
 ### 形式化 · 图 4-3 样本类型 → 典型 Autolink 消息
 
-![camera_info 旁路：每个 image channel 另开一路，仅当帧上 has_camera_info 时写入，话题名由 CameraInfoChannelForImag…](images/diag_adr_4_3.png)
+![camera_info 走旁路：每个 image channel 单独开一路，帧上 has_camera_info 为真才写入，话题名由 CameraInfoChannelForImage 推导。](images/diag_adr_4_3.png)
 
-**读图结论**：camera_info 旁路：每个 image channel 另开一路，仅当帧上 has_camera_info 时写入，话题名由 CameraInfoChannelForImag…
+**读图结论**：camera_info 走旁路：每个 image channel 单独开一路，帧上 has_camera_info 为真才写入，话题名由 CameraInfoChannelForImage 推导。
 
 *自制图：依据 docs/source/04_Running 与 autodriver 源码整理*
 
@@ -936,7 +936,7 @@ sensors:
 - PoseFeeder：订阅 Odometry → SensorManager::PushLidarPose → 驱动侧 MotionPoseSink::PushPose。
 - 配置入口：compensator.pose_channel，为空时 PoseFeeder no-op。
 - 3D 激光驱动：可继承 LidarComponentBase（InitPacket / WritePointCloud / InjectScan）与 MotionPoseSink。
-- 停止顺序：PoseFeeder 在 SensorManager 之前停止，避免补偿输入先断。
+- 停止顺序：PoseFeeder 先于 SensorManager 停止，先断补偿输入，再停采集。
 
 ---
 
@@ -987,7 +987,7 @@ sensors:
 
 > 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 5/6：问题✓ 直觉○ 形式化✓ 例子✓ 边界✓ 验证✓ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
-默认行为：/cmd_vel 先过安全门控限幅与看门狗，再交给厂商驱动；/odom 由 RobotState 派生，不是驱动直接发。
+默认行为：/cmd_vel 先过安全门控五道裁决（时间戳、解锁、运动学、限幅、看门狗），再交给厂商驱动；/odom 由 RobotState 派生，不是驱动直接发。
 
 ### 问题 · 图 5-1 底盘六概念
 
@@ -1004,7 +1004,7 @@ sensors:
 | LocomotionModel | chassis/locomotion_model.hpp | 差速、全向、阿克曼、足式、轮腿、人形六种运动学 |
 | MotionCommand | chassis/motion_command.hpp | Twist 加可选运动意图（stand / walk / wheel） |
 | BodyState | vehicle_msgs.RobotState | 位姿、速度、电量、标志位；active_cmd_id 存模式名 |
-| SafetyGate | chassis/safety_gate.hpp | 限速、去横向、看门狗，位于厂商 SDK 之前 |
+| SafetyGate | chassis/safety_gate.hpp | 时间戳、解锁、运动学可行性、速度限幅、看门狗五道裁决，位于厂商 SDK 之前 |
 | Capability | chassis/capability.hpp | 启动画像 JSON，下游按 flags 编程 |
 | OperationalMode | chassis/operational_mode.hpp | Idle → Armed → Moving → Docking / Fault / EStop |
 
@@ -1020,9 +1020,9 @@ sensors:
 
 ### 问题 · 图 5-3 八个通道
 
-![ApplyVelocityCommand 的形参 ChassisCommand 就是 TwistStamped 的别名（chassis/types.hpp 的 using），不是新消…](images/diag_adr_5_3.png)
+![ChassisCommand 是 TwistStamped 的别名（chassis/types.hpp 的 using），不是新消息。](images/diag_adr_5_3.png)
 
-**读图结论**：ApplyVelocityCommand 的形参 ChassisCommand 就是 TwistStamped 的别名（chassis/types.hpp 的 using），不是新消…
+**读图结论**：ChassisCommand 是 TwistStamped 的别名（chassis/types.hpp 的 using），不是新消息。
 
 *自制图：依据 docs/source/04_Running 与 autodriver 源码整理*
 
@@ -1052,7 +1052,7 @@ sensors:
 **图中要点**：
 
 - ChassisManager（chassis_manager.cpp）：读写八个通道，补全模式名与里程计。
-- SafetyGate（safety_gate.cpp）：限幅与看门狗，挡在驱动之前。
+- SafetyGate（safety_gate.cpp）：五道裁决与看门狗兜底，挡在驱动之前。
 - ChassisDriver（chassis/<vendor>/）：厂商适配，只填 RobotState 的硬件字段。
 - 模式指令进 ModeFSM，工具指令进 ApplyToolCommand，都不经过运动学逆解。
 - 里程计由位姿与速度派生，频率由 odom_period_ms 决定，与驱动上报节奏无关。
@@ -1203,7 +1203,7 @@ sensors:
 
 *图源：ros2_control 官方文档（非本仓库运行截图）。*
 
-ros2_control 官方架构图，仅作对照：controller_manager 管控制器生命周期，resource manager / hardware interface 管硬件抽象，二者通过接口解耦。autodriver 不走 ros2_control：它用 chassis/<vendor> 直接做 HAL，经 Autolink 通道收发，再在驱动前放五道安全门控（图 5-8）。这样做的原因是底盘驱动需要确定的时序与最小依赖，用法与分层的得失见图 5-12 之后的失败模式与本章开头。这张图只用于理解「控制器 / 硬件接口」两层的职责划分。
+ros2_control 官方架构图，仅作对照：controller_manager 管控制器生命周期，resource manager / hardware interface 管硬件抽象，二者通过接口解耦。autodriver 不走 ros2_control：它用 chassis/<vendor> 直接做 HAL，经 Autolink 通道收发，再在驱动前放五道安全门控（图 5-8）。这样做的原因是底盘驱动需要确定的时序与最小依赖，用法与分层的得失见图 5-12 的失败模式与本章开头。这张图只用于理解「控制器 / 硬件接口」两层的职责划分。
 
 ### 验证 · 图 5-14 ros2_control transmission（对照参考）
 
@@ -1235,7 +1235,7 @@ ros2_control 的 transmission 官方图，仅作对照：它描述传动模型�
 
 - ✓ 按图 5-7 复述五道门控顺序
 - ✓ 按图 5-3 核对八个通道
-- ✓ 按图 6-6 跑一次 stub 联调验证
+- ✓ 按第 6 章 stub 联调验证代码页跑一次联调
 
 **本章总结**
 
@@ -1299,11 +1299,13 @@ autodriver 自己的变量集合是这套分组的一个实例：AUTODRIVER_PATH
 
 ### 形式化 · 图 6-3 CMake 开关
 
-![关闭未用 SDK 可加快配置：-DAUTODRIVER_WITH_REALSENSE=OFF -DAUTODRIVER_WITH_ORBBEC=OFF …](images/diag_adr_6_3.png)
+![关闭未用 SDK 可加快配置：-DAUTODRIVER_WITH_*=OFF 关掉未启用的驱动。](images/diag_adr_6_3.png)
 
-**读图结论**：关闭未用 SDK 可加快配置：-DAUTODRIVER_WITH_REALSENSE=OFF -DAUTODRIVER_WITH_ORBBEC=OFF …
+**读图结论**：关闭未用 SDK 可加快配置：-DAUTODRIVER_WITH_*=OFF 关掉未启用的驱动。
 
 *自制图：依据 docs/source/04_Running 与 autodriver 源码整理*
+
+**图解读**：关闭未用 SDK 可加快配置：未启用的驱动用 -DAUTODRIVER_WITH_*=OFF 关掉，减少 CMake 探测耗时。
 
 **图中要点**：
 
@@ -1325,7 +1327,8 @@ autodriver 自己的变量集合是这套分组的一个实例：AUTODRIVER_PATH
 ~~~bash
 cd /path/to/autonomy
 cmake -S . -B build -DBUILD_AUTODRIVER=ON
-cmake --build build -j"$(nproc)" --target autodriver autodriver_main autodriver_demo
+cmake --build build -j"$(nproc)" \
+  --target autodriver autodriver_main autodriver_demo
 
 # 厂商 SDK（按需，装完重新 cmake / build）
 cd "$AUTODRIVER_PATH"
@@ -1341,7 +1344,8 @@ cd "$AUTODRIVER_PATH"
 
 - 确认配置日志出现对应 … enabled
 - SDK 未找到时对应 Create 返回 nullptr，不阻碍编译
-- 产物：libautodriver.so、libautodriver_*.so、bin/autodriver、bin/autodriver_demo
+- 产物：libautodriver.so 与 libautodriver_*.so
+- 产物：bin/autodriver 与 bin/autodriver_demo
 - autodriver -n 可先验证配置加载
 
 仓库根布局不同时替换 AUTODRIVER_PATH：`$PWD/autodriver` 或 `$PWD/src/autonomy/autodriver`。
@@ -1437,7 +1441,7 @@ autolink channel echo /odom
 **要点**
 
 - /robot_state 应出现递增时间戳与模式名
-- 给一条 /cmd_vel 后 /odom 位姿应连续变化
+- 发 /cmd_vel 后 /odom 位姿应连续变化
 - 无硬件时 stub 后端用差分积分产出位姿
 - 全部 enable 为 false 时日志出现 no enabled sensors
 
@@ -1549,7 +1553,7 @@ SensorManager 管理传感：配置 → Attach/Detach → 可选 udev 热插拔�
 cmake -S . -B build -DBUILD_AUTODRIVER=ON -DAUTODRIVER_BUILD_TEST=ON
 cmake --build build -j"$(nproc)" --target autodriver
 ctest --test-dir build --output-on-failure \
-  -R 'test_(config|config_loader|manager|hub|lidar|camera|realsense)'
+  -R 'config|manager|hub|lidar|camera|realsense'
 
 # 单二进制
 ./build/bin/test_config_loader
@@ -1560,7 +1564,8 @@ ctest --test-dir build --output-on-failure \
 - 配置与编排：test_config / test_config_loader / test_manager
 - 对齐补偿：test_hub / test_time_sync / test_pose_feeder / test_compensator_calibration
 - 解析：test_nmea0183 / test_wit_motion / test_realsense / test_stream_lidar_base
-- Registry 与底盘：test_lidar/camera/chassis_backend_registry、test_chassis_abstractions、test_jetauto_kinematics、test_l1w_driver
+- Registry：test_lidar / camera / chassis_backend_registry
+- 底盘：test_chassis_abstractions / test_jetauto_kinematics / test_l1w_driver
 
 编写约定：Loader 用临时目录写 YAML 并 setenv(AUTODRIVER_PATH)；UDP 驱动用 raw_packet + PushRawPacket，不绑真实网卡；CI 不依赖 USB 相机或真实雷达。
 
@@ -1622,7 +1627,7 @@ ctest --test-dir build --output-on-failure \
 - 双域边界：SensorManager/SensorDriver 与 ChassisManager/ChassisDriver 同进程互不 include SDK
 - 分层与 Registry：Module 固定、Driver 按厂商插拔，宏注册 + 别名，缺 SDK 返回 nullptr 不阻碍编译
 - 数据流：热路径经 SampleSink/Publisher 双通道发布，对齐旁路可选，丢帧统计上报 /diagnostics
-- 底盘：六概念、八通道、SafetyGate 在驱动之前限幅与看门狗；stub/jetauto/l1w 三种 backend 只换驱动不改通道
+- 底盘：六概念、八通道、SafetyGate 在驱动之前五道裁决（时间戳、解锁、运动学、限幅、看门狗）；stub/jetauto/l1w 三种 backend 只换驱动不改通道
 - 实机走 launch/DAG 多进程隔离，主 YAML 保持 chassis.enable: false；先 stub 联调再上硬件
 
 学完本册后，按各章末的遗留问题与验证清单回到仓库复跑一遍。
