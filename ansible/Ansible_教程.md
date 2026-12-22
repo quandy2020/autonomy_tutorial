@@ -155,11 +155,11 @@
 | 前置知识 | Linux、SSH、Ansible 基础；Git 与发布流程概念 |
 | 核心概念 | 一个入口 · 十二种模式 · 五套环境 · 发布链 · 无 Agent 执行模型 |
 | 机制 | ansible/ 把构建、发布、滚动、回滚收敛到 ./deploy.sh 入口；控制节点通过 SSH 下发模块，目标机不需要 Agent。 |
-| 案例 | 动图 1-7 演示一次发布经过十道关口，图 1-4 把十二种模式按阶段归位，图 1-8 画出 Ansible 执行模型。 |
+| 案例 | 图 1-7 演示一次发布经过十道关口，图 1-4 把十二种模式按阶段归位，图 1-8 画出 Ansible 执行模型。 |
 
 > 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 6/6：问题✓ 直觉✓ 形式化✓ 例子✓ 边界✓ 验证✓ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
-默认行为：在 ansible/ 目录执行 ./deploy.sh <模式> <环境> -l <主机或组>。省略模式即 full，省略环境时发布类默认 robots、其余默认本机。
+默认行为：在 ansible/ 目录执行 ./deploy.sh <模式> <环境> -l <主机或组>。省略模式即 full；省略环境时 deploy、release、cross-release 默认 robots，其他 Ansible 模式默认本机。
 
 ### 问题 · 图 1-1 边界与成功标准
 
@@ -242,8 +242,8 @@
 
 | 目录 | 内容 | 数量 |
 |---|---|---|
-| inventory/ | robots、staging、production、sim、demo 五套环境 | 5 组 |
-| vars/ | 原生构建、交叉构建、版本锁定 | — |
+| inventory/ | 本机 hosts.yml + robots、staging、production、sim、demo 五套环境 | 6 组 |
+| vars/ | 三份发布配置 + lock.yml（版本锁定） | — |
 | playbooks/ | site、application、production、sim、staging、version_lock 等 | 6 个 |
 | roles/ | 预检、构建、制品、配置、服务、运行引导等 | 10 个 |
 | scripts/ | 控制机初始化、制品校验、差分分发、审计、Vault | — |
@@ -268,17 +268,22 @@
 7. **重启服务** — 有变更才重启 systemd 服务。
 8. **verify** — 只读核对安装版本、服务状态与健康探针。
 
-### 边界 · 动图 1-7 动图：一次发布经过的十道关口
+### 边界 · 图 1-7：一次发布经过的十道关口
 
-![只读的检查放最前，改动放在主机锁内；任何一道关口不过，就停在原地而不是带病上线](images/gif_an_ten.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_gif_an_ten.png" aria-label="一次发布经过的十道关口" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/gif_an_ten.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接或 GIF 兼容版。
+</video>
+
+[播放 2K 视频](videos/gif_an_ten.mp4) · [查看 4K 封面](images/poster_gif_an_ten_4k.png) · [GIF 兼容版](images/gif_an_ten.gif)
 
 **读图结论**：只读的检查放最前，改动放在主机锁内；任何一道关口不过，就停在原地而不是带病上线
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
-*自制图：依据 ansible/docs/deployment.md 与 ansible/README.md 整理*
+*自制视频：依据 ansible/docs/deployment.md 与 ansible/README.md 整理*
 
-动图按蛇形顺序点亮一次发布的十道关口，前五关在改动之前：① plan / check——只读预检目标、系统、架构、磁盘、所需命令、ABI / Profile，不改动目标机；② style——代码规范检查，只读、不改源码，格式门禁失败可下载 autonomy-style-report；③ build / cross-build——编译并生成制品，记录源码提交与 SHA-256，cross-build 只出制品不部署；④ 取主机锁——.deployment-lock/owner.json 记录操作类型与 UTC 时间，同一台机共享一把锁；⑤ deploy 分发——差分传输、校验摘要，先解压到临时目录再激活。后五关在目标机上：⑥ 激活版本——切换 /opt/autonomy 链接，旧版保留为 /opt/autonomy.previous 与 /opt/autonomy-releases/；⑦ 配置快照——推送前保存 .autonomy-config-*，无变更则删除，有变更才重启服务；⑧ restart——重启 systemd 服务（配置在 /etc/autonomy，数据在 /var/lib/autonomy）；⑨ verify——只读核对安装版本、服务状态与健康探针（autonomy_health_probe_argv，默认超时 15 s）；⑩ 判定与回滚——成功继续后续批次，失败停止后续批次；自动恢复的前提是存在上一版健康记录、且服务集合与 systemd 单元一致，否则人工介入。12 种模式按阶段归位：style / check / plan 只读，build / full / release / cross-build / cross-release 构建，deploy / push / restart / verify 发布与运维。
+视频按蛇形顺序点亮一次发布的十道关口，前五关在改动之前：① plan / check——只读预检目标、系统、架构、磁盘、所需命令、ABI / Profile，不改动目标机；② style——代码规范检查，只读、不改源码，格式门禁失败可下载 autonomy-style-report；③ build / cross-build——编译并生成制品，记录源码提交与 SHA-256，cross-build 只出制品不部署；④ 取主机锁——.deployment-lock/owner.json 记录操作类型与 UTC 时间，同一台机共享一把锁；⑤ deploy 分发——差分传输、校验摘要，先解压到临时目录再激活。后五关在目标机上：⑥ 激活版本——切换 /opt/autonomy 链接，旧版保留为 /opt/autonomy.previous 与 /opt/autonomy-releases/；⑦ 配置快照——推送前保存 .autonomy-config-*，无变更则删除，有变更才重启服务；⑧ restart——重启 systemd 服务（配置在 /etc/autonomy，数据在 /var/lib/autonomy）；⑨ verify——只读核对安装版本、服务状态与健康探针（autonomy_health_probe_argv，默认超时 15 s）；⑩ 判定与回滚——成功继续后续批次，失败停止后续批次；自动恢复的前提是存在上一版健康记录、且服务集合与 systemd 单元一致，否则人工介入。12 种模式按阶段归位：style / check / plan 只读预检，build / release / cross-build 构建，deploy / full / cross-release 分发激活，verify / push / restart 验证与运维。
 
 ### 验证 · 图 1-8 Ansible 执行模型：无 Agent，SSH 下发模块，结果回传
 
@@ -299,7 +304,7 @@ Ansible 的通用执行模型：控制节点只需 SSH 与 Python 运行时，�
 | 约束 / 问题 | 设计响应 | 验证方式 |
 |---|---|---|
 | 发布入口统一 | ./deploy.sh + 十二种模式归位 | 图 1-3 / 1-4 核对 |
-| 发布过程可回滚 | 十道关口 + 逐台推进与回滚约束 | 动图 1-7 与图 1-4 底部约束核对 |
+| 发布过程可回滚 | 十道关口 + 逐台推进与回滚约束 | 图 1-7 与图 1-4 底部约束核对 |
 
 **常见误解**
 
@@ -326,7 +331,7 @@ Ansible 方案的收益是统一入口与可回滚；代价是目标机必须可
 
 ## 第 2 章 五套环境、vars 三份配置怎样划边界？
 
-*inventory 管理本机、robots、staging、production、sim 与 demo；vars 三份发布配置*
+*inventory 管理本机、robots、staging、production、sim 与 demo；vars 三份发布配置 + lock.yml*
 
 | 章节要素 | 内容 |
 |---|---|
@@ -334,12 +339,12 @@ Ansible 方案的收益是统一入口与可回滚；代价是目标机必须可
 | 学习目标 | 01. 列出五套环境与适用场景<br>02. 找到 vars 三份配置的位置<br>03. 按 inventory 要点完成首次准备 |
 | 前置知识 | 第 1 章发布链；Ansible inventory 与 YAML 基础 |
 | 核心概念 | 五套环境 · inventory · vars 三份 · 首次准备 · doctor.sh |
-| 机制 | inventory 用主机与组定义五套环境，-l 选择目标；vars 三份配置分别承接发布、环境与口令等参数。 |
-| 案例 | 图 2-1 列出五套环境，图 2-2 给出 vars 三份发布配置，代码页给出首次准备命令。 |
+| 机制 | inventory 用主机与组定义本机及五套环境（共 6 组），-l 选择目标；vars 三份发布配置（release.yml、release-cross.yml、release-demo.yml）承接构建与 demo 安装，lock.yml 单独负责版本锁定。 |
+| 案例 | 图 2-1 列出五套环境，图 2-2 给出 vars 三份发布配置与 lock.yml，代码页给出首次准备命令。 |
 
 > 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 4/6：问题✓ 直觉○ 形式化✓ 例子✓ 边界✓ 验证○ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
-inventory/ 管理本机、robots、staging、production、sim 和 demo，用 -l 选择主机或组；demo 支持用户目录安装。
+inventory/ 管理本机、robots、staging、production、sim 和 demo（本机 hosts.yml + 五套环境共 6 组），用 -l 选择主机或组；demo 支持用户目录安装。
 
 ### 问题 · 图 2-1 五套环境
 
@@ -353,30 +358,32 @@ inventory/ 管理本机、robots、staging、production、sim 和 demo，用 -l 
 
 | 环境 | 用途 | 说明 |
 |---|---|---|
-| robots | 实际机器人 | 发布类模式默认环境；artifact 模式部署 |
+| robots | 实际机器人 | deploy、release、cross-release 默认环境；artifact 模式部署 |
 | staging | 预发布验收 | 严格 Ubuntu 22.04；交叉发布验收在此进行 |
 | production | 生产环境 | 经审批复用 staging 验收的同一制品 |
 | sim | 仿真环境 | sim playbook |
 | demo | 演示环境 | 支持用户目录安装，vars/release-demo.yml |
 
+图中五套环境之外，inventory/hosts.yml 是本机默认 inventory，合计 6 组。
+
 ### 形式化 · ansible/ 目录结构
 
 ~~~text
 ansible/
-├── deploy.sh                 # 唯一入口：12 种模式
-├── ansible.cfg               # Ansible 配置
+├── deploy.sh                # 唯一入口：12 种模式
+├── ansible.cfg              # Ansible 配置
 ├── inventory/
 │   ├── robots/ staging/ production/ sim/ demo/
 │   ├── group_vars/  host_vars/  hosts.yml
 ├── vars/
-│   ├── release.yml           # 原生构建配置（容器 SpaceHero）
-│   ├── release-cross.yml     # 交叉构建配置（Profile / sysroot / build_args）
-│   ├── release-demo.yml      # demo 用户目录安装
-│   └── lock.yml              # 版本锁定（生产基线 Ubuntu 22.04）
-├── playbooks/                # site / application / production / sim / staging / version_lock
-├── roles/                    # 10 个角色（openbot.autonomy_ops Collection）
-├── scripts/                  # doctor / artifact_delta / deployment_audit / probe_bridge …
-├── tests/  molecule/
+│   ├── release.yml          # 原生构建（SpaceHero）
+│   ├── release-cross.yml    # 交叉构建（Profile/sysroot）
+│   ├── release-demo.yml     # demo 用户目录安装
+│   └── lock.yml             # 版本锁定（Ubuntu 22.04）
+├── playbooks/               # 6 个：site / application 等
+├── roles/                   # 10 个角色（autonomy_ops）
+├── scripts/                 # doctor / artifact_delta 等
+├── tests/  molecule/        # 语法、lint 与隔离回归
 ~~~
 
 **要点**
@@ -390,13 +397,13 @@ roles 以 openbot.autonomy_ops Collection 的形式被引用，playbook 只做�
 
 ### 例子 · 图 2-2 vars 三份发布配置
 
-![release.yml 的 build_args 示例：--packages-up-to autonomy --cmake-args -DBUILD_GRPC=ON -DAUTONO…](images/diag_ans_2_2.png)
+![vars 下三份发布配置分别对应原生、交叉和 demo，lock.yml 单独负责版本锁定；-R FILE 可切换构建配置。](images/diag_ans_2_2.png)
 
-**读图结论**：release.yml 的 build_args 示例：--packages-up-to autonomy --cmake-args -DBUILD_GRPC=ON -DAUTONO…
+**读图结论**：vars 下三份发布配置分别对应原生、交叉和 demo，lock.yml 单独负责版本锁定；-R FILE 可切换构建配置。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
-**图解读**：release.yml 的 build_args 示例：--packages-up-to autonomy --cmake-args -DBUILD_GRPC=ON -DAUTONOMY_BUILD_BRIDGE=ON -DBUILD_TOOLS=ON。
+**图解读**：vars/release.yml 给原生构建（container: SpaceHero、workspace、build_dir、build_args、artifact_path、install_prefix: /opt/autonomy）；vars/release-cross.yml 给交叉构建（cross_profile、sysroot（host/user/refresh/extra_dirs）、image、docker_platform、artifact_dir、build_args）；vars/release-demo.yml 给 demo 用户目录安装；vars/lock.yml 给版本锁定（生产基线 Ubuntu 22.04，默认不安装依赖，开启锁定依赖需填写精确 APT 版本）。-R FILE 可指定构建配置：默认原生 vars/release.yml、交叉 vars/release-cross.yml。
 
 **图中要点**：
 
@@ -423,7 +430,8 @@ cd ansible
 
 # 4) 只读预检
 ./deploy.sh check robots -l robot01
-./deploy.sh plan robots -l robot01 --release-config vars/release.yml
+./deploy.sh plan robots -l robot01 \
+  --release-config vars/release.yml
 ~~~
 
 **要点**
@@ -462,8 +470,8 @@ cd ansible
 
 | 约束 / 问题 | 设计响应 | 验证方式 |
 |---|---|---|
-| 目标机分组清晰 | 五套环境 inventory + -l 选择 | 图 2-1 / 2-3 核对 |
-| 发布参数集中 | vars 三份配置 | 图 2-2 与变量文件核对 |
+| 目标机分组清晰 | 本机 + 五套环境（6 组）+ -l 选择 | 图 2-1 / 2-3 核对 |
+| 发布参数集中 | vars 三份发布配置 + lock.yml | 图 2-2 与变量文件核对 |
 
 **常见误解**
 
@@ -473,7 +481,7 @@ cd ansible
 **验证判据**
 
 - ✓ 按图 2-1 说出每套环境的用途
-- ✓ 按图 2-2 找到三份 vars
+- ✓ 按图 2-2 找到三份发布配置与 lock.yml
 - ✓ 按代码页完成首次准备
 
 **本章总结**
@@ -498,7 +506,7 @@ cd ansible
 | 学习目标 | 01. 复述默认模式与环境<br>02. 按任务选择常用参数<br>03. 先用预检再执行发布 |
 | 前置知识 | 第 1–2 章模式与环境；shell 命令行基础 |
 | 核心概念 | 用法与默认 · 常用参数 · 预检差异 · 先查再执行 · 颜色与帮助 |
-| 机制 | 在 ansible/ 执行 ./deploy.sh [模式] [环境] [参数]；省略模式即 full，发布类默认 robots、其余默认本机；先跑 check / plan 再执行。 |
+| 机制 | 在 ansible/ 执行 ./deploy.sh [模式] [环境] [参数]；省略模式即 full；省略环境时 deploy、release、cross-release 默认 robots，其他 Ansible 模式默认本机；先跑 check / plan 再执行。 |
 | 案例 | 图 3-1 给出常用参数，图 3-2 对照 check / plan / cross-release 三种预检，代码页给出先查再执行示例。 |
 
 > 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 3/6：问题✓ 直觉○ 形式化✓ 例子○ 边界✓ 验证○ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
@@ -512,7 +520,9 @@ cd ansible
 ./deploy.sh --help
 ./deploy.sh --help --color=always
 
-# 省略模式 = full；省略环境时发布类默认 robots、其余默认本机
+# 省略模式 = full；省略环境时
+# deploy、release、cross-release 默认 robots，
+# 其他 Ansible 模式默认本机
 ./deploy.sh release robots -l robot01 -K
 ./deploy.sh build -m autonomy/control -S
 ./deploy.sh verify robots -l robot01
@@ -578,18 +588,22 @@ cd ansible
 ~~~bash
 # 列出单机或组，确认范围
 ./deploy.sh deploy robots -l robot01 --list-hosts
-./deploy.sh cross-release staging -l rk3588_robots --list-hosts
+./deploy.sh cross-release staging -l rk3588_robots \
+  --list-hosts
 
 # 检查 playbook 语法
 ./deploy.sh deploy staging --syntax-check
 
 # 常规预检、原生 ABI 预检、交叉 Profile 预检
 ./deploy.sh check robots -l robot01
-./deploy.sh plan robots -l robot01 --release-config vars/release.yml
-./deploy.sh plan robots -l robot01 --release-config vars/release-cross.yml
+./deploy.sh plan robots -l robot01 \
+  --release-config vars/release.yml
+./deploy.sh plan robots -l robot01 \
+  --release-config vars/release-cross.yml
 
 # 临时指定连接凭据
-./deploy.sh check staging --limit robot01 -u deployer --private-key "$HOME/.ssh/id_ed25519"
+./deploy.sh check staging --limit robot01 -u deployer \
+  --private-key "$HOME/.ssh/id_ed25519"
 ~~~
 
 **要点**
@@ -689,13 +703,16 @@ deploy.sh 的第一原则是先查再执行：默认值、参数与预检差异�
 ~~~bash
 cd ansible
 # 编译、测试并安装，不启动服务
+build_dir="$PWD/../build-ansible"
 ./deploy.sh build -K \
-  -e "autonomy_cmake_build_dir=$PWD/../build-ansible" \
+  -e "autonomy_cmake_build_dir=$build_dir" \
   -e autonomy_cmake_jobs=4 \
   -e autonomy_build_test=true
 
-# 默认安装到 /opt/autonomy；若它已是制品链接，改用独立前缀
-./deploy.sh build -K -e autonomy_install_prefix=/opt/autonomy-dev
+# 默认安装到 /opt/autonomy；若它已是制品链接，
+# 改用独立前缀
+./deploy.sh build -K \
+  -e autonomy_install_prefix=/opt/autonomy-dev
 ~~~
 
 **要点**
@@ -710,18 +727,23 @@ cd ansible
 ### 形式化 · 远程编译（staging 编译机）
 
 ~~~bash
-# 1) 修改 inventory/staging/hosts.yml 中编译机的地址和用户，保留实际主机别名
+# 1) 修改 inventory/staging/hosts.yml 中编译机的地址
+#    和用户，保留实际主机别名
 # 2) 先检查，再编译（假设别名 robot01）
 ./deploy.sh check staging -l robot01
 ./deploy.sh build staging -l robot01 -K \
   -e autonomy_cmake_jobs=4 \
   -e autonomy_build_test=true
 
-# 已有依赖时跳过安装
--e autonomy_install_dependencies=false -e autonomy_use_ccache=false
+# 跳过依赖安装与 ccache
+./deploy.sh build staging -l robot01 -K \
+  -e autonomy_install_dependencies=false \
+  -e autonomy_use_ccache=false
 
 # 固定源码版本
--e autonomy_repo_version=YOUR_APPROVED_40_CHARACTER_COMMIT
+repo_version=YOUR_APPROVED_40_CHARACTER_COMMIT
+./deploy.sh build staging -l robot01 -K \
+  -e "autonomy_repo_version=$repo_version"
 ~~~
 
 **要点**
@@ -869,20 +891,27 @@ cross-build 在控制机用共享 Docker 镜像编译并生成制品；cross-rel
 
 ### 直觉 · 准备一次
 
+**① 构建共享镜像**
+
 ~~~bash
-# 1) 从仓库根目录构建共享镜像（或准备带目标工具链的兼容镜像）
 python3 docker/build_docker_x86_64.py
+~~~
 
-# 2) 编辑 ansible/vars/release-cross.yml，选择目标 Profile
-#    cross_profile: rockchip-rk3588-ubuntu2204
-#    sysroot:
-#      host: 192.168.1.100
-#      user: robot
-#      refresh: false
-#    build_args: ...
+**② 编辑 `ansible/vars/release-cross.yml`，选择目标 Profile 与 sysroot**
 
-# 3) 在目标 inventory 或 group_vars 填写
-#    autonomy_cross_profile: rockchip-rk3588-ubuntu2204
+~~~yaml
+cross_profile: rockchip-rk3588-ubuntu2204
+sysroot:
+  host: 192.168.1.100
+  user: robot
+  refresh: false
+build_args: ...
+~~~
+
+**③ 在目标 `inventory` 或 `group_vars` 填写**
+
+~~~yaml
+autonomy_cross_profile: rockchip-rk3588-ubuntu2204
 ~~~
 
 **要点**
@@ -898,13 +927,15 @@ python3 docker/build_docker_x86_64.py
 
 ~~~bash
 # 检查 inventory、SSH、目标 OS、ABI 和磁盘（cross-release 内会自动执行）
-./deploy.sh plan robots -l robot01 --release-config vars/release-cross.yml
+./deploy.sh plan robots -l robot01 \
+  --release-config vars/release-cross.yml
 
 # 增量交叉编译并打包，输出制品路径和校验值
 ./deploy.sh cross-build --incremental
 
 # 只交叉编译所选模块，自动带上依赖，输出构建目录
-./deploy.sh cross-build --incremental --module automsgs --module autonomy/control
+./deploy.sh cross-build --incremental \
+  --module automsgs --module autonomy/control
 
 # 增量编译一次，向选中的机器人增量分发
 ./deploy.sh cross-release robots -l robot01 -K --incremental
@@ -955,15 +986,19 @@ cross-release 支持 robots 与 staging，默认逐台验证再继续；RK3506 �
 ### 边界 · 增量部署指定模块
 
 ~~~bash
-# 前置：先把 cross-build --incremental 生成的完整制品部署并验收，保留归档
+# 前置：先把 cross-build --incremental 生成的完整制品
+# 部署并验收，保留归档
 # 目标机需配置 autonomy_health_probe_argv
+
 base=/absolute/path/to/current-autonomy.tar.gz
 
 ./deploy.sh plan robots -l robot01 -K \
-  --base-artifact "$base" --module automsgs --module autonomy/control
+  --base-artifact "$base" --module automsgs \
+  --module autonomy/control
 
 ./deploy.sh cross-release robots -l robot01 -K \
-  --base-artifact "$base" --module automsgs --module autonomy/control
+  --base-artifact "$base" --module automsgs \
+  --module autonomy/control
 ~~~
 
 **要点**
@@ -1019,12 +1054,16 @@ base=/absolute/path/to/current-autonomy.tar.gz
 
 ~~~bash
 archive=/absolute/path/to/autonomy-artifact.tar.gz
+sha=$(awk '{print $1}' "$archive.sha256")
 ./deploy.sh deploy robots -l robot01 -K \
   -e "autonomy_artifact_path=$archive" \
-  -e "autonomy_artifact_sha256=$(awk '{print $1}' "$archive.sha256")"
+  -e "autonomy_artifact_sha256=$sha"
 
-# 制品配置了自定义 install_prefix 时再加
--e autonomy_install_prefix=/your/prefix
+# 制品配置自定义 install_prefix 时
+./deploy.sh deploy robots -l robot01 -K \
+  -e "autonomy_artifact_path=$archive" \
+  -e "autonomy_artifact_sha256=$sha" \
+  -e autonomy_install_prefix=/your/prefix
 ~~~
 
 **要点**
@@ -1081,7 +1120,7 @@ cross-build 输出中的 autonomy_artifact_path 可直接用于 deploy。
 | 前置知识 | 第 2–5 章环境、命令行、构建与模块发布 |
 | 核心概念 | 主机锁 · 配置快照 · 版本链接 · 健康探针 · 回滚条件 |
 | 机制 | 发布按主机逐台激活，制品发布、配置推送与服务重启共用 .deployment-lock；失败时按健康探针先自动回滚，不满足条件再人工介入。 |
-| 案例 | 图 6-2 画出四道保护与两条出路，动图 6-4 演示 verify 失败后怎么回滚，图 6-5 列出回滚未发生的排查点。 |
+| 案例 | 图 6-2 画出四道保护与两条出路，图 6-5 演示 verify 失败后怎么回滚，图 6-6 列出回滚未发生的排查点。 |
 
 > 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 4/6：问题✓ 直觉○ 形式化✓ 例子✓ 边界✓ 验证○ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
@@ -1148,19 +1187,24 @@ cross-build 输出中的 autonomy_artifact_path 可直接用于 deploy。
 - 失败配置：保存在快照的 failed-config/，供定位问题。
 - 重复部署：重复部署当前已验收的完整制品也会先保护现场配置，失败且满足条件时恢复部署前配置并复检。
 
-### 形式化 · 动图 6-4 动图：verify 失败之后，回滚怎么走
+### 形式化 · 图 6-5：verify 失败之后，回滚怎么走
 
-![失败不再继续后续批次：先停，再按 restore_config → restart → verify 把旧版拉回来](images/gif_an_rollback.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_gif_an_rollback.png" aria-label="verify 失败之后，回滚怎么走" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/gif_an_rollback.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接或 GIF 兼容版。
+</video>
+
+[播放 2K 视频](videos/gif_an_rollback.mp4) · [查看 4K 封面](images/poster_gif_an_rollback_4k.png) · [GIF 兼容版](images/gif_an_rollback.gif)
 
 **读图结论**：失败不再继续后续批次：先停，再按 restore_config → restart → verify 把旧版拉回来
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
-*自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
+*自制视频：依据 docs/source/02_Installation 与 ansible 源码整理*
 
-动图按五步走一遍 verify 失败后的回滚：① verify 失败——健康探针超时或版本不符，判定失败，停止后续批次；② 停止后续批次——不再往下发，避免多个节点同时带病运行；③ restore_config.py 恢复快照——roles/artifact/files/restore_config.py <配置目录> <快照路径>，只切版本链接不够，/opt/autonomy.previous 不会恢复 /etc/autonomy；④ deploy.sh restart——按服务单元依次重启；⑤ deploy.sh verify——重新核对版本、服务状态与健康探针。自动恢复的前提：存在上一版健康记录，且服务集合与 systemd 单元一致；条件不足时按这条人工顺序处理。失败配置保留在快照的 failed-config/ 供定位。
+视频按五步走一遍 verify 失败后的回滚：① verify 失败——健康探针超时或版本不符，判定失败，停止后续批次；② 停止后续批次——不再往下发，避免多个节点同时带病运行；③ restore_config.py 恢复快照——roles/artifact/files/restore_config.py <配置目录> <快照路径>，只切版本链接不够，/opt/autonomy.previous 不会恢复 /etc/autonomy；④ deploy.sh restart——按服务单元依次重启；⑤ deploy.sh verify——重新核对版本、服务状态与健康探针。自动恢复的前提：存在上一版健康记录，且服务集合与 systemd 单元一致；条件不足时按这条人工顺序处理。失败配置保留在快照的 failed-config/ 供定位。
 
-### 形式化 · 图 6-5 深入：回滚没有发生或恢复后仍异常的原因与动作
+### 形式化 · 图 6-6 深入：回滚没有发生或恢复后仍异常的原因与动作
 
 ![自动回滚是有条件的；条件不足时停下来等人工，比盲目切回去更安全](images/diag_ans_6_5.png)
 
@@ -1183,14 +1227,18 @@ cross-build 输出中的 autonomy_artifact_path 可直接用于 deploy。
 
 ~~~bash
 # 1) 在控制机 ~/.autonomy/artifacts/ 放入已验收旧版本的
-#    autonomy.tar.gz 与 autonomy.tar.gz.sha256，先保留当前制品原件
+#    autonomy.tar.gz 与 autonomy.tar.gz.sha256，
+#    先保留当前制品原件
 artifact_dir="$HOME/.autonomy/artifacts"
-(cd "$artifact_dir" && sha256sum --check autonomy.tar.gz.sha256)
-artifact_sha=$(cut -d ' ' -f 1 "$artifact_dir/autonomy.tar.gz.sha256")
+artifact="$artifact_dir/autonomy.tar.gz"
+(cd "$artifact_dir" && sha256sum --check \
+  autonomy.tar.gz.sha256)
+artifact_sha=$(cut -d ' ' -f 1 \
+  "$artifact_dir/autonomy.tar.gz.sha256")
 
 # 2) 用旧制品直接部署，不要用会重新编译的 release
 ./deploy.sh deploy robots -l robot01 -K \
-  -e "autonomy_artifact_path=$artifact_dir/autonomy.tar.gz" \
+  -e "autonomy_artifact_path=$artifact" \
   -e "autonomy_artifact_sha256=$artifact_sha"
 
 # 3) 确认 failed=0 后验收目标服务和平台功能
@@ -1208,9 +1256,13 @@ artifact_sha=$(cut -d ' ' -f 1 "$artifact_dir/autonomy.tar.gz.sha256")
 ### 形式化 · 增量分发
 
 ~~~bash
-# 已有制品用 deploy；需要增量交叉编译并部署用 cross-release
-./deploy.sh deploy robots -l robot01 -K --incremental
-./deploy.sh cross-release robots -l robot01 -K --incremental
+# 已有制品：deploy
+./deploy.sh deploy robots -l robot01 -K \
+  --incremental
+
+# 增量编译并部署：cross-release
+./deploy.sh cross-release robots -l robot01 -K \
+  --incremental
 
 # 仅需编译、打包时
 ./deploy.sh cross-build --incremental
@@ -1228,7 +1280,7 @@ autonomy_artifact_incremental: true
 
 现场 build 和原生 release 已复用各自的构建目录。
 
-### 例子 · 图 6-6 日常运维命令
+### 例子 · 图 6-7 日常运维命令
 
 ![verify 的输出应包含安装版本、服务状态与已配置探针的结果；三项缺一，说明 inventory 里对应配置没写。](images/diag_ans_6_6.png)
 
@@ -1256,7 +1308,8 @@ journalctl -u autonomy-task -n 100 --no-pager
 
 # 目标机使用 Autolink 命令
 /opt/autonomy/bin/autolink --help
-source /opt/autonomy/share/autonomy/environment/library_path.sh
+env_dir=/opt/autonomy/share/autonomy/environment
+source "$env_dir/library_path.sh"
 autolink node list
 ~~~
 
@@ -1269,7 +1322,7 @@ autolink node list
 
 默认发布配置启用 BUILD_TOOLS=ON，同时安装 Autolink 运行库和命令行工具；用户目录安装时把 /opt/autonomy 替换为实际目录。
 
-### 边界 · 图 6-7 发布失败模式
+### 边界 · 图 6-8 发布失败模式
 
 ![push 无变化时不重启；需要强制加载配置时执行 restart。](images/diag_ans_6_7.png)
 
@@ -1298,7 +1351,7 @@ autolink node list
 | 约束 / 问题 | 设计响应 | 验证方式 |
 |---|---|---|
 | 发布串行且可恢复 | 主机锁 + 快照 + 版本链接 | 图 6-1 / 6-2 核对 |
-| 失败先自动回滚 | verify 失败触发回滚 + 人工恢复条件 | 动图 6-4 与图 6-5 核对 |
+| 失败先自动回滚 | verify 失败触发回滚 + 人工恢复条件 | 图 6-5、图 6-6 核对 |
 
 **常见误解**
 
@@ -1309,7 +1362,7 @@ autolink node list
 
 - ✓ 按图 6-3 判断一次滚动发布是否继续
 - ✓ 按代码页执行一次回滚
-- ✓ 按图 6-5 排查一次回滚未发生
+- ✓ 按图 6-6 排查一次回滚未发生
 
 **本章总结**
 
@@ -1342,9 +1395,9 @@ CI 侧有 ansible-lint、语法检查与 Molecule 场景；生产晋级复用 st
 
 ### 问题 · 图 7-1 CI/CD 准备
 
-![交叉构建需要标签为 autonomy-cross-<profile> 的受信任 Linux runner，预装 Docker、共享构建镜像、clang-format 和对应 sysr…](images/diag_ans_7_1.png)
+![交叉构建需要标签为 autonomy-cross-<profile> 的受信任 Linux runner，预装 Docker、共享构建镜像、clang-format 和对应 sysroot。](images/diag_ans_7_1.png)
 
-**读图结论**：交叉构建需要标签为 autonomy-cross-<profile> 的受信任 Linux runner，预装 Docker、共享构建镜像、clang-format 和对应 sysr…
+**读图结论**：交叉构建需要标签为 autonomy-cross-<profile> 的受信任 Linux runner，预装 Docker、共享构建镜像、clang-format 和对应 sysroot。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
@@ -1530,8 +1583,8 @@ CI/CD 的可信来自复用同一制品与可审计的校验；staging 验收不
 
 ## 全册复盘：下一步做什么？
 
-- 一个入口 deploy.sh、十二种模式、五套环境：只读三步 style/check/plan 先跑，发布类默认 robots，其余默认本机
-- 目录分工：inventory 五套环境、vars 三份发布配置、playbooks 编排、roles 以 openbot.autonomy_ops Collection 复用
+- 一个入口 deploy.sh、十二种模式、五套环境：只读三步 style/check/plan 先跑；省略模式即 full，省略环境时 deploy、release、cross-release 默认 robots，其他 Ansible 模式默认本机
+- 目录分工：inventory 本机 + 五套环境共 6 组、vars 三份发布配置 + lock.yml 版本锁定、playbooks 编排、roles 以 openbot.autonomy_ops Collection 复用
 - 构建：style 门禁 → build/release/cross-build → 制品含提交与 SHA-256；模块用 -m 自动带依赖，-B 提供基线
 - 交叉发布：五个 Profile 覆盖 RK3588/RK3506/Jetson Orin；sysroot 采集与增量缓存，模块增量发布保留现场配置与 systemd 单元
 - 滚动发布：逐台激活，.deployment-lock 主机锁、.autonomy-config-* 快照、/opt/autonomy 与 previous 链接；回滚要同时恢复链接与配置
@@ -1548,23 +1601,33 @@ CI/CD 的可信来自复用同一制品与可审计的校验；staging 验收不
 - `docs/source/02_Installation/10_ansible_ops.md`
 - `ansible/README.md`、`ansible/DESIGN.md`
 - `ansible/docs/cli.md`、`deployment.md`、`cross-release.md`、`getting-started.md`、`ci-cd.md`、`troubleshooting.md`
-- `ansible/vars/release.yml`、`release-cross.yml`、`lock.yml`、`ansible/deploy.sh`
+- `ansible/vars/release.yml`、`release-cross.yml`、`release-demo.yml`、`lock.yml`、`ansible/deploy.sh`
 
 ### B. 命令速查
 
 ~~~bash
 cd ansible
+
+# 只读：确认范围与预检
 ./deploy.sh --list-hosts robots
 ./deploy.sh check robots -l robot01
 ./deploy.sh plan robots -l robot01 --release-config vars/release.yml
 ./deploy.sh plan robots -l robot01 --release-config vars/release-cross.yml
 ./deploy.sh style
+
+# 构建：本机 / 远程 / 交叉
 ./deploy.sh build -K --test -e autonomy_cmake_jobs=4
 ./deploy.sh build --module autodriver --module autonomy/transform
 ./deploy.sh release robots -l robot01 -K
 ./deploy.sh cross-build --incremental
+
+# 发布与分发
 ./deploy.sh cross-release robots -l robot01 -K --incremental
-./deploy.sh deploy robots -l robot01 -K -e autonomy_artifact_path=/abs/autonomy.tar.gz -e autonomy_artifact_sha256=<sha>
+./deploy.sh deploy robots -l robot01 -K \
+  -e autonomy_artifact_path=/abs/autonomy.tar.gz \
+  -e autonomy_artifact_sha256=<sha>
+
+# 运维：配置、重启、核对
 ./deploy.sh push robots -l robot01 -K --check --diff
 ./deploy.sh restart robots -l robot01 -K
 ./deploy.sh verify robots -l robot01

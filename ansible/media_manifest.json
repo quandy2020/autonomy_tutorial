@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "updated": "2026-12-22",
+  "documents": {
+    "markdown": "Ansible_教程.md",
+    "presentation": "Ansible_教程.pptx",
+    "slides": 80
+  },
+  "specs": {
+    "diagram_png": [
+      2480,
+      1134
+    ],
+    "poster_png": [
+      2480,
+      1134
+    ],
+    "cover_4k_png": [
+      3840,
+      1756
+    ],
+    "gif": [
+      1240,
+      567
+    ],
+    "video": {
+      "codec": "h264",
+      "width": 2480,
+      "height": 1134,
+      "fps": 30
+    }
+  },
+  "counts": {
+    "diagrams": 46,
+    "play_posters": 2,
+    "covers_4k": 2,
+    "videos": 2,
+    "gif_fallbacks": 2
+  },
+  "videos": [
+    {
+      "file": "videos/gif_an_ten.mp4",
+      "poster": "images/poster_gif_an_ten.png",
+      "cover": "images/poster_gif_an_ten_4k.png",
+      "fallback": "images/gif_an_ten.gif",
+      "duration": 9.6,
+      "slide": 19
+    },
+    {
+      "file": "videos/gif_an_rollback.mp4",
+      "poster": "images/poster_gif_an_rollback.png",
+      "cover": "images/poster_gif_an_rollback_4k.png",
+      "fallback": "images/gif_an_rollback.gif",
+      "duration": 5.0,
+      "slide": 61
+    }
+  ]
+}
