@@ -13,7 +13,7 @@
 
 ## 导读
 
-把 autosim 当成一个「你说 /cmd_vel，它给你 /scan、/points、/tf」的盒子：它只做传感器–执行器桥，定位、导航与地图 RPC 归 autonomy；七个机器人档案都认这条指令，其中五个关节模型另外接 /joint_commands 与轨迹入口。这份教程按「能画图就不写字」组织：目录后的九张图先回答六个问题——是什么、解决什么问题、有什么好处、给谁用、怎么用、和谁配合，另附一张按任务跳章的使用者导航与一张功能全景；七章正文每一节都是「一张图 + 一句结论」，详细解读与源码落点写在图下正文与讲稿备注里，只有四页命令与代码保留文字页；第九张图给出功能全景，把默认打开的六路核心通道与按需开启的扩展分清楚。五个后端（habitat / fake / isaac / mujoco / gzsim）都走同一套 WorldBackend 协议与同一条桥接通道，各有对应图页：官方演示或本仓库实截的动图、机制图与对照表。学习路径与真机前的自检一致：先用 fake 后端在无渲染环境跑通回路，再换 habitat / mujoco / gzsim 看感知与轻量物理、换 isaac 做刚体与接触验证，最后拆开配置、底盘模型、RobotProfile 与看门狗。
+把 autosim 当成一个「你说 /cmd_vel，它给你 /scan、/points、/tf」的盒子：它只做传感器–执行器桥，定位、导航与地图 RPC 归 autonomy；七个机器人档案都认这条指令，其中五个关节模型另外接 /joint_commands 与轨迹入口。这份教程按「能画图就不写字」组织：目录后的九张图先回答六个问题——是什么、解决什么问题、有什么好处、给谁用、怎么用、和谁配合，另附一张按任务跳章的使用者导航与一张功能全景；七章正文每一节都是「一张图 + 一句结论」，详细解读与源码落点写在图下正文与讲稿备注里，只有四页命令与代码保留文字页；第九张图给出功能全景，把默认打开的六路核心通道与按需开启的扩展分清楚。五个后端（habitat / fake / isaac / mujoco / gzsim）都走同一套 WorldBackend 协议与同一条桥接通道，各有对应图页：官方演示或本仓库实截的视频、机制图与对照表。学习路径与真机前的自检一致：先用 fake 后端在无渲染环境跑通回路，再换 habitat / mujoco / gzsim 看感知与轻量物理、换 isaac 做刚体与接触验证，最后拆开配置、底盘模型、RobotProfile 与看门狗。
 
 ## 如何使用本教材
 
@@ -46,6 +46,7 @@
 - 黄色结论条：边界或结论，取自文档、源码或实测。
 - 待确认：仓库内未核实，不得当作最终结论。
 - `命令`：等宽字，可直接复制执行。
+- 媒体规格：图 2480×1134 PNG（4K 封面 3840×1756）；视频 2480×1134、30 fps、H.264，另附 4K 封面与 GIF 兼容版。
 
 > 一句话：每章从「本章问题」出发，到「章末复盘」收口；先图后字，先结论后证据。
 
@@ -210,7 +211,7 @@
 
 > 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 6/6：问题✓ 直觉✓ 形式化✓ 例子✓ 边界✓ 验证✓ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
-本章回答「它是什么、有哪五个后端、每个后端能做什么、该用哪个」。图 1-1 把五个后端的场景来源、步进与传感、真值地图、依赖与启动代价并排对照；图 1-2 是 capabilities.py 的五个能力位；图 1-3 对照 slam 与 nav 两种模式；图 1-4 给出六类任务的选型结论；图 1-5 把验证流程排成成本递增的五步；图 1-6 到图 1-10 是五个后端的图鉴：Habitat-Sim 官方动图、Fake 机制图、Isaac Sim 本仓库实截动图、MuJoCo 官方动图与 Gazebo Sim 官方缩略图。结论：autosim 只做传感器–执行器桥，选后端看「要不要渲染、要不要物理、要不要外部引擎」，不看「哪个更真」。
+本章回答「它是什么、有哪五个后端、每个后端能做什么、该用哪个」。图 1-1 把五个后端的场景来源、步进与传感、真值地图、依赖与启动代价并排对照；图 1-2 是 capabilities.py 的五个能力位；图 1-3 对照 slam 与 nav 两种模式；图 1-4 给出六类任务的选型结论；图 1-5 把验证流程排成成本递增的五步；图 1-6 到图 1-10 是五个后端的图鉴：Habitat-Sim 官方视频、Fake 机制图、Isaac Sim 本仓库实截视频、MuJoCo 官方视频与 Gazebo Sim 官方缩略图。结论：autosim 只做传感器–执行器桥，选后端看「要不要渲染、要不要物理、要不要外部引擎」，不看「哪个更真」。
 
 ### 问题 · 图 1-1 五个后端：同一套通道契约，不同的世界与代价
 
@@ -284,11 +285,16 @@
 
 ### 形式化 · 图 1-6 Habitat-Sim：默认后端，吃真实户型与导航网格
 
-![官方演示（Replica 场景第一人称）：autosim 默认后端用 Habitat-Sim 吃真实户型与导航网格，高渲染、无刚体、十秒级](images/fig_as_habitat.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_fig_as_habitat.png" aria-label="Habitat-Sim 官方演示" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/fig_as_habitat.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接。
+</video>
+
+[播放 2K 视频](videos/fig_as_habitat.mp4) · [查看 4K 封面](images/poster_fig_as_habitat_4k.png) · [GIF 兼容版](images/fig_as_habitat.gif)
 
 **读图结论**：官方演示（Replica 场景第一人称）：autosim 默认后端用 Habitat-Sim 吃真实户型与导航网格，高渲染、无刚体、十秒级
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
 *图源：Habitat-Sim 官方 docs/images/habitat_compressed.gif（MIT，截取中段场景）*
 
@@ -297,7 +303,7 @@
 - 真值点云优先 map.ply.source，否则环视 ray-cast；动态行人由 CPU Traffic 推进
 - 启动：src/autonomy/autosim/scripts/run.py -b habitat -m nav -s empty -r turtlebot3_burger
 
-图源说明：左侧为 Habitat-Sim 官方文档的演示动图（docs/images/habitat_compressed.gif，MIT，抽帧压缩），展示真实扫描场景的第一人称 RGB-D 视角；它不是 autosim 的运行截图，用来说明 autosim 默认后端所依赖的画面与场景质量。autosim 的 habitat 后端在 backends/habitat/simulator.py：配置 config/habitat.yaml 默认 backend: habitat、mode: slam，场景来自 HM3D 场景名、empty 或 .glb 路径，启动十秒级。它高渲染、有导航网格约束、没有刚体：URDF 默认只解析外参、TF 与 /robot_description（给 Autoviz RobotModel 用）；robot.instance: true 或 sensors.chase.enabled 时挂 kinematic AO，追尾相机只在第三人称渲染时显示 mesh，自车 RGB-D 不被挡。真值点云优先读 map.ply.source（MP3D 的 *_semantic.ply），否则环视 ray-cast；动态行人由 CPU Traffic 推进。运行示例：src/autonomy/autosim/scripts/run.py -b habitat -m nav -s empty -r turtlebot3_burger。
+图源说明：左侧为 Habitat-Sim 官方文档的演示素材（docs/images/habitat_compressed.gif，MIT，重制为 2K H.264 视频），展示真实扫描场景的第一人称 RGB-D 视角；它不是 autosim 的运行截图，用来说明 autosim 默认后端所依赖的画面与场景质量。autosim 的 habitat 后端在 backends/habitat/simulator.py：配置 config/habitat.yaml 默认 backend: habitat、mode: slam，场景来自 HM3D 场景名、empty 或 .glb 路径，启动十秒级。它高渲染、有导航网格约束、没有刚体：URDF 默认只解析外参、TF 与 /robot_description（给 Autoviz RobotModel 用）；robot.instance: true 或 sensors.chase.enabled 时挂 kinematic AO，追尾相机只在第三人称渲染时显示 mesh，自车 RGB-D 不被挡。真值点云优先读 map.ply.source（MP3D 的 *_semantic.ply），否则环视 ray-cast；动态行人由 CPU Traffic 推进。运行示例：src/autonomy/autosim/scripts/run.py -b habitat -m nav -s empty -r turtlebot3_burger。
 
 ### 例子 · 图 1-7 假后端为什么先跑：四个理由，一条边界
 
@@ -315,13 +321,18 @@ fake 是 autosim 自带的无引擎后端，代码全在 backends/fake/（FakeWo
 
 ### 边界 · 图 1-8 Isaac Sim：USD 世界 + PhysX + Replicator
 
-![本仓库实截（autosim/images/isaac.gif）：Isaac Sim 渲染室内 RGB-D 经 autosim 发布到 Autoviz，右侧是 Teleop 面板](images/fig_as_isaac.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_fig_as_isaac.png" aria-label="Isaac Sim 本仓库实截" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/fig_as_isaac.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接。
+</video>
+
+[播放 2K 视频](videos/fig_as_isaac.mp4) · [查看 4K 封面](images/poster_fig_as_isaac_4k.png) · [GIF 兼容版](images/fig_as_isaac.gif)
 
 **读图结论**：本仓库实截（autosim/images/isaac.gif）：Isaac Sim 渲染室内 RGB-D 经 autosim 发布到 Autoviz，右侧是 Teleop 面板
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
-*图源：autonomy/src/autonomy/autosim/images/isaac.gif（本仓库实截，抽帧压缩）*
+*图源：autonomy/src/autonomy/autosim/images/isaac.gif（本仓库实截，重制为 2K H.264 视频）*
 
 - USD 舞台：usd/worlds/InteriorAgent/kujiale_0021/kujiale_0021.usda
 - Kit + 可选 PhysX；Replicator Camera 出 RGB-D（camera 30 Hz）
@@ -332,13 +343,18 @@ fake 是 autosim 自带的无引擎后端，代码全在 backends/fake/（FakeWo
 
 ### 验证 · 图 1-9 MuJoCo：mj_step + mj_ray 的轻量物理后端
 
-![官方演示（humanoid 模型）对照其物理与渲染能力；autosim 的 mujoco 后端把 scenario 变成 MJCF 墙盒，mocap 写位姿](images/fig_as_mujoco.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_fig_as_mujoco.png" aria-label="MuJoCo 官方演示" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/fig_as_mujoco.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接。
+</video>
+
+[播放 2K 视频](videos/fig_as_mujoco.mp4) · [查看 4K 封面](images/poster_fig_as_mujoco_4k.png) · [GIF 兼容版](images/fig_as_mujoco.gif)
 
 **读图结论**：官方演示（humanoid 模型）对照其物理与渲染能力；autosim 的 mujoco 后端把 scenario 变成 MJCF 墙盒，mocap 写位姿
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
-*图源：google-deepmind/mujoco 官方 doc/images/models/humanoid.gif（Apache-2.0，抽帧）*
+*图源：google-deepmind/mujoco 官方 doc/images/models/humanoid.gif（Apache-2.0，重制为 2K H.264 视频）*
 
 - 依赖：pip install -e ".[mujoco]"（mujoco >= 3.1）
 - 场景：scenario 占据栅格合并成 MJCF 墙盒，或 -s 直接给 .xml（config/mujoco/room.xml）
@@ -430,7 +446,7 @@ Autosim 的边界是桥不是世界：换后端只换世界与代价，通道契
 
 ### 直觉 · 三步启动
 
-~~~bash
+```bash
 # 1. 启动仿真（先用 fake：无渲染、秒级；也可换 -b habitat / mujoco / gzsim / isaac）
 src/autonomy/autosim/scripts/run.py -b fake -m nav -s empty -r turtlebot3_burger
 
@@ -440,7 +456,7 @@ autolink launch start autonomy/system/launch/sim_fullstack.launch
 # 3. 验证（带 turtlebot3 档案时 /scan /odom /clock 都有数据）
 autolink channel echo /odom --once
 autolink channel hz /clock
-~~~
+```
 
 **要点**
 
@@ -541,11 +557,11 @@ autolink channel hz /clock
 | 前置知识 | 第 1–2 章后端与启动；Python 模块与固定步长概念 |
 | 核心概念 | 三层结构 · 后端注册 · 通道分层 · 主循环五步 · dt_eff 步长裁剪 |
 | 机制 | 运行时每步读指令、推进、采样、发布；后端之间互不可见，桥接统一通道，dt_eff 由时间账裁剪到 0.25 s 上限。 |
-| 案例 | 动图 3-6 一圈主循环五步，动图 3-9 演示有效步长上限如何裁掉多余时间。 |
+| 案例 | 视频 3-6 演示一圈主循环五步，视频 3-9 演示有效步长上限如何裁掉多余时间。 |
 
 > 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 4/6：问题✓ 直觉○ 形式化✓ 例子○ 边界✓ 验证✓ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
-本章拆开 autosim 的三层：后端、桥接、运行时。图 3-1 是三层结构；图 3-2 是架构总图（一个协议、五个后端、同一条桥）；图 3-3 是后端注册机制（注册表、能力声明、协议三个文件）；图 3-4 是桥接通道约定；图 3-5 是三个决定能不能动起来的细节；动图 3-6 与图 3-7 是主循环五步与看门狗分支；图 3-8 深入一步推进的时间账，动图 3-9 演示有效步长的上限怎么裁；图 3-10 说明 MuJoCo 与 Gazebo Sim 这两个后端是怎么接进来的。贯穿全章的一句话：后端之间互不可见，桥接统一通道，运行时决定节奏。
+本章拆开 autosim 的三层：后端、桥接、运行时。图 3-1 是三层结构；图 3-2 是架构总图（一个协议、五个后端、同一条桥）；图 3-3 是后端注册机制（注册表、能力声明、协议三个文件）；图 3-4 是桥接通道约定；图 3-5 是三个决定能不能动起来的细节；视频 3-6 与图 3-7 是主循环五步与看门狗分支；图 3-8 深入一步推进的时间账，视频 3-9 演示有效步长的上限怎么裁；图 3-10 说明 MuJoCo 与 Gazebo Sim 这两个后端是怎么接进来的。贯穿全章的一句话：后端之间互不可见，桥接统一通道，运行时决定节奏。
 
 ### 问题 · 图 3-1 三层结构：后端负责世界，桥接负责通道，运行时负责节奏
 
@@ -619,13 +635,18 @@ autolink channel hz /clock
 
 调错不会报错，只会表现为「不动」「间歇停」或「贴墙被整条丢弃」。cmd_vel_type：写 twist_stamped；写成裸 Twist 时读到另一套字节布局，解出 NaN，机器人一格都不动，而且不报错——改协议时要同步改这里。watchdog_sec：0.5 秒；大于该值没收到指令就停，调太大会在失联后继续滑行，0 表示立即停。control_hz：50（20 ms 一拍，允许范围 [15, 1000]，越界启动即报错）；与控制器 20 Hz 不冲突，但会改变指令生效的颗粒度。block_motion：habitat / isaac 默认 true，mujoco / gzsim 默认 false——Habitat 没有物理引擎，越出导航网格或地图的指令整条拒绝；代价是贴墙动作可能被整条丢弃，而不是擦着墙过去。MuJoCo / Gazebo 默认不拦，但仍是运动学底盘。
 
-### 边界 · 图 3-6 动图：一步推进的主循环，五步一圈
+### 边界 · 图 3-6 视频：一步推进的主循环，五步一圈
 
-![顺序固定：把「发布」放到「推进」之前，上层就会拿到上一帧，表现为控制滞后一拍](images/gif_as_loop.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_gif_as_loop.png" aria-label="主循环五步动画" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/gif_as_loop.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接。
+</video>
+
+[播放 2K 视频](videos/gif_as_loop.mp4) · [查看 4K 封面](images/poster_gif_as_loop_4k.png) · [GIF 兼容版](images/gif_as_loop.gif)
 
 **读图结论**：顺序固定：把「发布」放到「推进」之前，上层就会拿到上一帧，表现为控制滞后一拍
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
 *自制图：依据 autosim/docs 与 autosim 源码整理*
 
@@ -664,21 +685,26 @@ autolink channel hz /clock
 
 这张图是排障与设计用的时间账。名义周期 $T=1/\mathrm{control\_hz}$，缺省 50 Hz 即 20 ms；有效步长 $\mathrm{dt}_{\mathrm{eff}}=\min(t_{\mathrm{now}}-t_{\mathrm{last}},\,0.25\,\mathrm{s})$，上限 0.25 s 防止一次长卡顿后机器人瞬移，代价是卡顿期间仿真慢于真实时间——所以仿真的实时性要看实际统计，而不是假定 $\Delta t=T$。同一段 $\Delta t$ 同时用于积分、TF 与里程计，三者不会各走一套时钟。节拍观测：每拍记录 cycle 耗时与周期（health.record_cycle），超时说明渲染或传感拖慢了节拍。里程计噪声 $\sigma_{\mathrm{odo}}=\eta\sqrt{s}$，路径长度 $s=|v|\,\Delta t+0.5\,b|\omega|\,\Delta t$，$\eta$ 是 odometry_noise，置 0 关闭；用平方根而不是线性累加，是因为独立误差随样本数按 $\sqrt{n}$ 增长。激光点 $p_i=(x+r_i\cos(\theta+\phi_i),\,y+r_i\sin(\theta+\phi_i))$，角度分辨率越粗，匹配约束越少；深度反投影 $X=(u-c_x)Z/f_x$，$Y=(v-c_y)Z/f_y$，内参与真机不一致，点云到真机会整体伸缩。
 
-### 边界 · 图 3-9 动图：$\mathrm{dt}_{\mathrm{eff}}=\min(t_{\mathrm{now}}-t_{\mathrm{last}},\,0.25\,\mathrm{s})$，多出来的裁掉
+### 边界 · 图 3-9 视频：$\mathrm{dt}_{\mathrm{eff}}=\min(t_{\mathrm{now}}-t_{\mathrm{last}},\,0.25\,\mathrm{s})$，多出来的裁掉
 
-![一步的时间账：固定控制周期步进；卡顿 0.40 s 之后，机器人只走 0.25 s 的路](images/gif_as_time.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_gif_as_time.png" aria-label="dt_eff 裁剪动画" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/gif_as_time.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接。
+</video>
+
+[播放 2K 视频](videos/gif_as_time.mp4) · [查看 4K 封面](images/poster_gif_as_time_4k.png) · [GIF 兼容版](images/gif_as_time.gif)
 
 **读图结论**：一步的时间账：固定控制周期步进；卡顿 0.40 s 之后，机器人只走 0.25 s 的路
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
-*自制动图：依据 autosim/runtime/runner.py 与 autosim/docs 整理*
+*自制视频：依据 autosim/runtime/runner.py 与 autosim/docs 整理*
 
 - 真实经过 60 → 400 ms：250 ms 是上限
 - 超过上限的部分不推进仿真，只把这一拍截在 0.25 s
 - 卡顿期间仿真慢于真实时间，但不会瞬移
 
-动图把一步的时间账画成时间轴：真实经过从 60 ms 一路涨到 400 ms；250 ms 是上限，超过的部分直接裁掉，$\mathrm{dt}_{\mathrm{eff}}=\min(t_{\mathrm{now}}-t_{\mathrm{last}},\,0.25\,\mathrm{s})$。所以卡顿 0.40 s 之后，机器人只走 0.25 s 的路——不会一步瞬移；代价是卡顿期间仿真慢于真实时间。$T=1/\mathrm{control\_hz}$ 是名义周期，缺省 50 Hz 即 20 ms；同一段 $\mathrm{dt}_{\mathrm{eff}}$ 同时用于积分、TF 与里程计，三者不会各走一套时钟。
+视频把一步的时间账画成时间轴：真实经过从 60 ms 一路涨到 400 ms；250 ms 是上限，超过的部分直接裁掉，$\mathrm{dt}_{\mathrm{eff}}=\min(t_{\mathrm{now}}-t_{\mathrm{last}},\,0.25\,\mathrm{s})$。所以卡顿 0.40 s 之后，机器人只走 0.25 s 的路——不会一步瞬移；代价是卡顿期间仿真慢于真实时间。$T=1/\mathrm{control\_hz}$ 是名义周期，缺省 50 Hz 即 20 ms；同一段 $\mathrm{dt}_{\mathrm{eff}}$ 同时用于积分、TF 与里程计，三者不会各走一套时钟。
 
 ### 验证 · 图 3-10 新增的两个后端：MuJoCo 与 Gazebo Sim 怎么接进来
 
@@ -704,7 +730,7 @@ MuJoCo 与 Gazebo Sim 是后加入的两个后端，接法完全按既有约定�
 | 约束 / 问题 | 设计响应 | 验证方式 |
 |---|---|---|
 | 五个后端可替换 | 一个协议 + 注册表 + 能力位 | 图 3-2 / 3-3 核对 |
-| 主循环时间可解释 | 主循环五步 + dt_eff 裁剪 | 图 3-8 / 动图 3-9 核算 |
+| 主循环时间可解释 | 主循环五步 + dt_eff 裁剪 | 图 3-8 / 视频 3-9 核算 |
 
 **常见误解**
 
@@ -890,7 +916,7 @@ MuJoCo 与 Gazebo Sim 是后加入的两个后端，接法完全按既有约定�
 
 ### 直觉 · 底盘模型：限幅 → 速率限制 → 圆弧积分
 
-~~~text
+```text
 # 1. 限幅
 v_cmd = clip(v_cmd, -max_linear, +max_linear)
 w_cmd = clip(w_cmd, -max_angular, +max_angular)
@@ -907,7 +933,7 @@ theta' = theta + w_bar * dt
 R = v_bar / w_bar
 x' = x + R * (sin(theta') - sin(theta))
 y' = y - R * (cos(theta') - cos(theta))
-~~~
+```
 
 **要点**
 
@@ -934,13 +960,13 @@ y' = y - R * (cos(theta') - cos(theta))
 
 ### 例子 · 看门狗：断流时按减速度刹停
 
-~~~text
+```text
 if t - t_cmd > watchdog_sec:
     v_cmd = 0
     v 按减速度 d 下降
 
 # 例：从 0.5 m/s 刹到 0 需要 0.5 / 1.2 ≈ 0.42 秒
-~~~
+```
 
 **要点**
 
@@ -1061,10 +1087,10 @@ RobotProfile 是 frozen dataclass，十一个字段，缺一个就有一类确�
 
 ### 例子 · 一道校验闸门：Isaac 要求 USD
 
-~~~text
+```text
 profile google_robot provides Habitat URDF assets;
 Isaac requires robot.usd_robot
-~~~
+```
 
 **要点**
 
@@ -1173,7 +1199,7 @@ articulated 决定有没有关节入口。差速积分（articulated=False）：
 
 ### 形式化 · 调试与自检命令
 
-~~~bash
+```bash
 # 列出可用后端、模式、场景与机器人
 src/autonomy/autosim/scripts/run.py --list
 
@@ -1193,11 +1219,12 @@ autolink channel echo /cmd_vel --once
 
 # 关节与机器人：先列关节清单，再开浏览器查看器
 src/autonomy/autosim/scripts/run_robot_viewer.sh --profile unitree_g1 --list
-src/autonomy/autosim/scripts/run_robot_viewer.sh --profile google_robot --host 0.0.0.0 --port 8765
+src/autonomy/autosim/scripts/run_robot_viewer.sh \
+    --profile google_robot --host 0.0.0.0 --port 8765
 
 # 逐流诊断（频率、丢帧、编码延迟、控制循环超时）
 autolink channel echo /autosim/status --once
-~~~
+```
 
 **要点**
 
@@ -1296,24 +1323,31 @@ autolink channel echo /autosim/status --once
 
 ### B. 命令速查
 
-~~~bash
+```bash
+# 环境与配置
 cd src/autonomy/autosim
 scripts/run.py --list
 scripts/run.py --check-config
 scripts/run.py --print-config
+
+# 按后端启动
 scripts/run.py -b fake -m nav -s empty -r turtlebot3_burger
 scripts/run.py -b habitat -m nav -s empty -r turtlebot3_burger
 scripts/run.py -b mujoco -m nav
 scripts/run.py -b gzsim -m nav
 ISAACLAB_PATH=/workspace/isaaclab scripts/run.py -b isaac -m nav
+
+# 交互与查看
 python3 scripts/teleop.py
 python3 scripts/stop.py
 scripts/run_robot_viewer.sh --profile panda --list
 scripts/run.py --check-config -b fake -m nav -s empty -r unitree_g1
+
+# 通道验证
 autolink channel hz /clock
 autolink channel echo /odom --once
 autolink channel echo /cmd_vel --once
-~~~
+```
 
 ### C. 关键配置键速查
 

@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "updated": "2026-12-22",
+  "documents": {
+    "markdown": "Autosim_教程.md",
+    "presentation": "Autosim_教程.pptx",
+    "slides": 72
+  },
+  "specs": {
+    "diagram_png": [
+      2480,
+      1134
+    ],
+    "poster_png": [
+      2480,
+      1134
+    ],
+    "cover_4k_png": [
+      3840,
+      1756
+    ],
+    "video": {
+      "codec": "h264",
+      "width": 2480,
+      "height": 1134,
+      "fps": 30
+    },
+    "gif": [
+      1240,
+      567
+    ]
+  },
+  "counts": {
+    "diagrams": 44,
+    "play_posters": 5,
+    "covers_4k": 5,
+    "videos": 5,
+    "gif_fallbacks": 5
+  },
+  "videos": [
+    {
+      "file": "videos/fig_as_habitat.mp4",
+      "poster": "images/poster_fig_as_habitat.png",
+      "cover": "images/poster_fig_as_habitat_4k.png",
+      "fallback": "images/fig_as_habitat.gif",
+      "duration": 26.233,
+      "slide": 19
+    },
+    {
+      "file": "videos/fig_as_isaac.mp4",
+      "poster": "images/poster_fig_as_isaac.png",
+      "cover": "images/poster_fig_as_isaac_4k.png",
+      "fallback": "images/fig_as_isaac.gif",
+      "duration": 19.233,
+      "slide": 21
+    },
+    {
+      "file": "videos/fig_as_mujoco.mp4",
+      "poster": "images/poster_fig_as_mujoco.png",
+      "cover": "images/poster_fig_as_mujoco_4k.png",
+      "fallback": "images/fig_as_mujoco.gif",
+      "duration": 5.567,
+      "slide": 22
+    },
+    {
+      "file": "videos/gif_as_loop.mp4",
+      "poster": "images/poster_gif_as_loop.png",
+      "cover": "images/poster_gif_as_loop_4k.png",
+      "fallback": "images/gif_as_loop.gif",
+      "duration": 6.8,
+      "slide": 38
+    },
+    {
+      "file": "videos/gif_as_time.mp4",
+      "poster": "images/poster_gif_as_time.png",
+      "cover": "images/poster_gif_as_time_4k.png",
+      "fallback": "images/gif_as_time.gif",
+      "duration": 10.233,
+      "slide": 41
+    }
+  ]
+}
