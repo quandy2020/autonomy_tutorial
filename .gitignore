@@ -1,0 +1,13 @@
+# LibreOffice / OpenOffice lock files
+.~*
+.~lock.*#
+
+# Microsoft Office lock files
+~$*
+
+# Editor and incomplete write leftovers
+*~
+*.swp
+*.tmp
+*.temp
+*.png.*
