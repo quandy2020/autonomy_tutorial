@@ -374,11 +374,16 @@ autolink::Clear();                      // 退出前清理
 
 ### 验证 · 图 2-9 一次 Write(msg) 的五个环节
 
-![从业务代码调 Write 到读者取走 shared_ptr：哪一步拷贝、哪一步换手、哪一步丢帧](images/gif_al_writepath.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_video_al_writepath.png" aria-label="从业务代码调 Write 到读者取走 shared_ptr：哪一步拷贝、哪一步换手、哪一步丢帧" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/video_al_writepath.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接或 GIF 兼容版。
+</video>
+
+[播放 2K 视频](videos/video_al_writepath.mp4) · [查看 4K 封面](images/poster_video_al_writepath_4k.png) · [GIF 兼容版](images/gif_al_writepath.gif)
 
 **读图结论**：从业务代码调 Write 到读者取走 shared_ptr：哪一步拷贝、哪一步换手、哪一步丢帧
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
 *自制图：依据 docs/source/03_Communication 与 autolink 源码整理*
 
@@ -783,11 +788,16 @@ service = node->CreateDeferredService<QueryRequest, QueryResponse>(
 
 ### 形式化 · 图 5-2 一次服务往返，与超时的那一刻
 
-![同步问答：客户端阻塞到 Response 或 timeout_ms；超时只结束等待，不打断服务端计算](images/gif_al_service.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_video_al_service.png" aria-label="同步问答：客户端阻塞到 Response 或 timeout_ms；超时只结束等待，不打断服务端计算" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/video_al_service.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接或 GIF 兼容版。
+</video>
+
+[播放 2K 视频](videos/video_al_service.mp4) · [查看 4K 封面](images/poster_video_al_service_4k.png) · [GIF 兼容版](images/gif_al_service.gif)
 
 **读图结论**：同步问答：客户端阻塞到 Response 或 timeout_ms；超时只结束等待，不打断服务端计算
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
 *自制图：依据 docs/source/03_Communication/images/fig_service_seq.png 重绘*
 
@@ -824,7 +834,7 @@ autolink service call /map/query '{"cell_id": 3}' --type QueryRequest
 
 - 命令行调用需显式给出类型或描述集
 - 返回值直接打印为文本格式，便于脚本断言
-- 命名用名词短语：`/map/query`、`/mode/switch`
+- 命名用名词短语： `/map/query`、`/mode/switch`
 - 请求与响应成对演进：加字段不改名，删字段保留编号
 
 注意：`/map/query` 与 `/mode/switch` 是 docs 里的命名举例，不是本仓库现有服务；照抄前先用 `autolink service list` 找真实服务名。命令行调用需要显式给出类型或描述集，因为 shell 里没有编译期类型信息；返回值直接打印为文本格式，便于脚本断言。服务名不复用：语义变化时换新名字；请求与响应成对演进，加字段不改名，删字段保留编号。
@@ -888,11 +898,16 @@ void Execute(GoalHandlePtr handle) {
 
 ### 边界 · 图 5-4 动作目标状态机，先走成功再走取消
 
-![状态取值对齐 ROS 2 GoalStatus：ACCEPTED → EXECUTING → 终态；CANCELING 是唯一中间态](images/gif_al_action.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_video_al_action.png" aria-label="状态取值对齐 ROS 2 GoalStatus：ACCEPTED → EXECUTING → 终态；CANCELING 是唯一中间态" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/video_al_action.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接或 GIF 兼容版。
+</video>
+
+[播放 2K 视频](videos/video_al_action.mp4) · [查看 4K 封面](images/poster_video_al_action_4k.png) · [GIF 兼容版](images/gif_al_action.gif)
 
 **读图结论**：状态取值对齐 ROS 2 GoalStatus：ACCEPTED → EXECUTING → 终态；CANCELING 是唯一中间态
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
 *自制图：依据 docs/source/03_Communication/images/fig_action_states.png 重绘*
 
@@ -1050,11 +1065,16 @@ timer.Start();
 
 ### 形式化 · 图 6-3 两级时间轮，走一圈级联一次
 
-![work 轮 512 槽 × 2 ms（一圈 1024 ms）→ assistant 轮 64 槽 × 1024 ms（一圈约 65.5 s）](images/gif_al_timer.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_video_al_timer.png" aria-label="work 轮 512 槽 × 2 ms（一圈 1024 ms）→ assistant 轮 64 槽 × 1024 ms（一圈约 65.5 s）" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/video_al_timer.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接或 GIF 兼容版。
+</video>
+
+[播放 2K 视频](videos/video_al_timer.mp4) · [查看 4K 封面](images/poster_video_al_timer_4k.png) · [GIF 兼容版](images/gif_al_timer.gif)
 
 **读图结论**：work 轮 512 槽 × 2 ms（一圈 1024 ms）→ assistant 轮 64 槽 × 1024 ms（一圈约 65.5 s）
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
 *自制图：依据 docs/source/03_Communication/images/fig_timer_wheel.png 重绘*
 
