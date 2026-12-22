@@ -182,11 +182,11 @@
 
 ### 问题 · 图 1-2 Autonomy 全景架构
 
-![五层自上而下贯通，层间只经通道交互；Prediction 虚线框提示接口不等于能力。](images/autonomy_architecture.png)
+![五层自上而下贯通，层间只经通道交互；Prediction 虚线框提示接口不等于能力。](images/diag_au_doc_autonomy_architecture.png)
 
 **读图结论**：五层自上而下贯通，层间只经通道交互；Prediction 虚线框提示接口不等于能力。
 
-*图源：docs/index.rst 首页架构图（docs/assets/autonomy_architecture.png）*
+*自制图：依据 docs/index.rst 首页架构图（docs/assets/autonomy_architecture.png） 重绘*
 
 五层自上而下：Ecosystem（AutoSim、Data、Training、Docker、Ansible Deployment）负责开发与运维；Application（Task API、Bridge gRPC :5005、Visualization、Tools）承接任务意图；Autonomy Core 分两段——Task Orchestration · Behavior Tree（Navigation、Tracking、Mapping、Teleop、Charging、Scheduling）与 Robot Capabilities（Perception、Localization、Map、Planning、Control、Prediction、Audio）；Platform 是 Autolink RT 底座（Node · Channel · Service · Action，进程内 / 共享内存 / RTPS，配 AutoMsgs 与 Linux x86_64 / ARM64）；Hardware 层是 AutoDriver（Camera、LiDAR、Radar、GPS、CAN Bus）与 Hardware Interface、Robot Hardware。图中 Prediction 用虚线框——接口已定义、流水线尚未实现，是「接口不等于能力」的具体例子；层间不直接调用，只经通道交互。
 
@@ -273,11 +273,11 @@
 
 ### 形式化 · 图 1-6 十五个目录与三种产物形态
 
-![十五个业务域分三段底色，只有标「库 + 进程」的域才产出可执行文件。](images/fig_domains.png)
+![十五个业务域分三段底色，只有标「库 + 进程」的域才产出可执行文件。](images/diag_au_doc_fig_domains.png)
 
 **读图结论**：十五个业务域分三段底色，只有标「库 + 进程」的域才产出可执行文件。
 
-*图源：docs/source/01_Instructions/images/fig_domains.png*
+*自制图：依据 docs/source/01_Instructions/images/fig_domains.png 重绘*
 
 十五个目录（14 个 CMake 域 + tools）按三段底色分组（底座与坐标、行走与理解、业务与对外），每张卡片第三行写产物形态：只有标「库 + 进程」的域才会在 build/<preset>/bin 里出现可执行文件；map、sensor、prediction 只出库，由别的进程加载。tools 是唯一没有 CMakeLists.txt 的目录，所以没有 AUTONOMY_BUILD_TOOLS 开关——14 个域各有一个 AUTONOMY_BUILD_<DOMAIN>，全部缺省 ON。看图时先判断产物形态，再去查对应的编译开关与产物路径，比按目录名猜更可靠。
 
@@ -334,11 +334,11 @@
 
 ### 验证 · 图 1-9 五步最小闭环与每步的验收物
 
-![五步最小闭环：选范围 → 构建 → 加载环境 → 启动 → 验证，前一步未验收不进下一步。](images/fig_quickstart_steps.png)
+![五步最小闭环：选范围 → 构建 → 加载环境 → 启动 → 验证，前一步未验收不进下一步。](images/diag_au_doc_fig_quickstart_steps.png)
 
 **读图结论**：五步最小闭环：选范围 → 构建 → 加载环境 → 启动 → 验证，前一步未验收不进下一步。
 
-*图源：docs/source/01_Instructions/images/fig_quickstart_steps.png*
+*自制图：依据 docs/source/01_Instructions/images/fig_quickstart_steps.png 重绘*
 
 五步最小闭环：选编译范围 → 构建 → 加载环境 → 启动 → 验证，前一步的验收物没出现就不要进入下一步。首次接触仓库先用 autonomy-minimal 预设（只开 common、transform、vehicle 三个域，其余 11 域 OFF，BUILD_TEST=ON，约 3–6 分钟），它验证编译器、protobuf 与链接是否正常，又不会因视觉依赖失败卡住；期望末尾出现 Built target autonomy_transform 这类库目标名且没有 error:。release 约 10–20 分钟，jdr-board 依板卡而定。右侧列出五种常见卡点的第一现场，比逐个翻日志快。
 
@@ -468,11 +468,11 @@ Autonomy 的设计取向是量产：用统一骨架与插件边界，换取可�
 
 ### 问题 · 图 2-2 安装的四层与两次注入
 
-![安装模型：四层 + 单前缀 /usr/local + 两次会话注入。](images/fig_install_layers.png)
+![安装模型：四层 + 单前缀 /usr/local + 两次会话注入。](images/diag_au_doc_fig_install_layers.png)
 
 **读图结论**：安装模型：四层 + 单前缀 /usr/local + 两次会话注入。
 
-*图源：docs/source/02_Installation/images/fig_install_layers.png*
+*自制图：依据 docs/source/02_Installation/images/fig_install_layers.png 重绘*
 
 安装模型：四层 + 单前缀 + 两次注入。系统层是 apt（编译器、CMake 3.22.1、Ninja、基础库）；前缀层是 /usr/local 下的 protobuf、gRPC、glog、gflags、Ceres、BehaviorTree.CPP，被 CMake 通过 CMAKE_PREFIX_PATH 与 *Config.cmake 查找；工程层是 build/<preset>/lib 与 bin；会话层是当前 shell 的 PATH、LD_LIBRARY_PATH、AUTONOMY_*。层间只通过标准查找路径发现下层，不直接引用绝对路径。两次注入：依赖装完后用 preset 的 CMAKE_PREFIX_PATH 做前缀注入，构建完成后用 setup_environment.bash 或安装树 setup.bash 做产物注入（幂等，已存在的目录不会重复前置）。
 
@@ -518,11 +518,11 @@ Autonomy 的设计取向是量产：用统一骨架与插件边界，换取可�
 
 ### 形式化 · 图 2-5 三条安装路径与四个阶段
 
-![三条安装路径共用四阶段：准备 → 依赖 → 构建 → 注入，差别只在谁执行。](images/fig_install_paths.png)
+![三条安装路径共用四阶段：准备 → 依赖 → 构建 → 注入，差别只在谁执行。](images/diag_au_doc_fig_install_paths.png)
 
 **读图结论**：三条安装路径共用四阶段：准备 → 依赖 → 构建 → 注入，差别只在谁执行。
 
-*图源：docs/source/02_Installation/images/fig_install_paths.png*
+*自制图：依据 docs/source/02_Installation/images/fig_install_paths.png 重绘*
 
 三条安装路径共用四个阶段：准备系统与工具链、安装依赖到单一前缀、构建工程、注入会话环境；差别只在谁来执行这几步（源码安装、板端交叉、容器 / Ansible 发布）。四个决策点：装在哪（单一前缀 /usr/local）、从哪来（源码还是制品包）、怎么编（原生还是交叉）、怎么验（依赖自检 → 构建验收 → 环境注入 → 运行期 ldd）。跨层直连——例如把某个源码目录塞进 LD_LIBRARY_PATH——会制造不可回滚的混合状态，是后续「换台机器就坏」的根因。
 
@@ -574,11 +574,11 @@ Autonomy 的设计取向是量产：用统一骨架与插件边界，换取可�
 
 ### 边界 · 图 2-7 六步安装与每步的产物
 
-![六步安装步步有产物：工具链、依赖前缀、构建产物、环境注入逐层验收。](images/fig_install_steps.png)
+![六步安装步步有产物：工具链、依赖前缀、构建产物、环境注入逐层验收。](images/diag_au_doc_fig_install_steps.png)
 
 **读图结论**：六步安装步步有产物：工具链、依赖前缀、构建产物、环境注入逐层验收。
 
-*图源：docs/source/02_Installation/images/fig_install_steps.png*
+*自制图：依据 docs/source/02_Installation/images/fig_install_steps.png 重绘*
 
 六步安装，每一步都有可观测产物：工具链与系统包 → install_dependencies.py（先 purge 冲突 apt 包，再从 /usr/local 源码装五个 ABI 关键库）→ 构建（autonomy-minimal / release / jdr-board）→ 安装到前缀 → source 环境脚本 → 按四层验证。判据：/usr/local/lib/cmake 非空、build/<preset>/lib 有 autonomy_*、which autonomy.planning 指向当前构建、ldd 里 not found 计数为 0。任何一步产物缺失都不要往下走，否则错误会被推迟到运行期才暴露。
 
@@ -629,11 +629,11 @@ purge 的理由：这些 apt 包把同名头文件放进 /usr/include，与 /usr
 
 ### 验证 · 图 2-9 依赖分三层
 
-![依赖分三层：apt 系统包、源码第三方库、随仓库 vendored 组件。](images/fig_dep_layers.png)
+![依赖分三层：apt 系统包、源码第三方库、随仓库 vendored 组件。](images/diag_au_doc_fig_dep_layers.png)
 
 **读图结论**：依赖分三层：apt 系统包、源码第三方库、随仓库 vendored 组件。
 
-*图源：docs/source/02_Installation/images/fig_dep_layers.png*
+*自制图：依据 docs/source/02_Installation/images/fig_dep_layers.png 重绘*
 
 依赖分三层：L1 是 apt 系统包（编译器、CMake、Ninja、基础库）；L2 是源码第三方库（protobuf、gRPC、glog、gflags、Ceres、BehaviorTree.CPP、OpenCV 等装到 /usr/local）；L3 是随仓库提供的 vendored 组件，不经过安装脚本。L2 之前必须 purge 14 个与源码装冲突的 apt 包（glog、gflags、ceres、protobuf、gRPC 等的开发包），否则 /usr/include 与 /usr/local 下同名头文件形成两个实例，表现为桌面链接成功、目标机或运行期失败。可跳过的重装项：opencv、gperftools、ipopt；强制重跑的五个 ABI 库：gtest、glog、gflags、protobuf、grpc。
 
@@ -753,11 +753,11 @@ purge 的理由：这些 apt 包把同名头文件放进 /usr/include，与 /usr
 
 ### 直觉 · 图 3-5 3 个预设的开关矩阵
 
-![三个预设是开关矩阵：minimal 只开 COMMON / TRANSFORM / VEHICLE，其余 11 域 OFF。](images/fig_build_presets.png)
+![三个预设是开关矩阵：minimal 只开 COMMON / TRANSFORM / VEHICLE，其余 11 域 OFF。](images/diag_au_doc_fig_build_presets.png)
 
 **读图结论**：三个预设是开关矩阵：minimal 只开 COMMON / TRANSFORM / VEHICLE，其余 11 域 OFF。
 
-*图源：docs/source/02_Installation/images/fig_build_presets.png*
+*自制图：依据 docs/source/02_Installation/images/fig_build_presets.png 重绘*
 
 三个预设的开关矩阵：autonomy-minimal 是 Debug，只开 COMMON / TRANSFORM / VEHICLE，其余 11 个域 OFF，BUILD_TEST=ON，用来验证工具链与契约；release 是 Release，域开关继承默认（全开），BUILD_AUTOVIZ=OFF，用来做上车镜像；jdr-board 是 Release，指定 CMAKE_TOOLCHAIN_FILE=/opt/cross/toolchain.cmake，用于板端交叉。三者都用 Ninja，且预设里没有 CMAKE_INSTALL_PREFIX——安装路径由 cmake --install --prefix 决定。预设不是便捷脚本，而是团队对「一套完整构建」的定义。
 
@@ -937,11 +937,11 @@ source install/share/autonomy/setup.bash
 
 ### 边界 · 图 3-13 两条要求链
 
-![两条要求链：左链断在 configure，右链断到运行收发才暴露，排障必须先分层。](images/fig_req_chain.png)
+![两条要求链：左链断在 configure，右链断到运行收发才暴露，排障必须先分层。](images/diag_au_doc_fig_req_chain.png)
 
 **读图结论**：两条要求链：左链断在 configure，右链断到运行收发才暴露，排障必须先分层。
 
-*图源：docs/source/02_Installation/images/fig_req_chain.png*
+*自制图：依据 docs/source/02_Installation/images/fig_req_chain.png 重绘*
 
 两条要求链：左链（编译器、CMake、Ninja、系统库）断了在 configure 阶段就失败，报 Could NOT find …；右链（运行期依赖库、glog / gflags / protobuf / gRPC 的 ABI 一致）断了 configure 与链接都通过，要等到启动加载或收发点云才报错（error while loading shared libraries、undefined reference、段错误）。因此排障要按层：configure 报错查工具链与前缀层，运行期报错查 LD_LIBRARY_PATH 与库版本，并用 ldd 比对而不是猜。
 
@@ -1031,11 +1031,11 @@ source install/share/autonomy/setup.bash
 
 ### 问题 · 图 4-2 框架分层与关键文件
 
-![框架五层自下而上：公共工具 → 基础设施 → 适配层 → Server 层 → 插件层。](images/fig_framework_layers.png)
+![框架五层自下而上：公共工具 → 基础设施 → 适配层 → Server 层 → 插件层。](images/diag_au_doc_fig_framework_layers.png)
 
 **读图结论**：框架五层自下而上：公共工具 → 基础设施 → 适配层 → Server 层 → 插件层。
 
-*图源：docs/source/05_Framework/images/fig_framework_layers.png*
+*自制图：依据 docs/source/05_Framework/images/fig_framework_layers.png 重绘*
 
 框架五层自下而上：公共工具（cli_options、conf_loader、logging、time、endian）→ 基础设施（autolink::Init、class_loader、plugin_manager）→ 适配层（transform::Buffer、AutolinkTfListener、通道读写）→ Server 层（各域 <Domain>Server）→ 插件层（planner、controller、costmap layer、行为树节点）。依赖只向下：插件不知道 Server 存在，Server 不认识具体算法——这是「换算法不改服务器」的前提。每个可执行模块都是「一个 Server + 它的插件」，main 几乎是同一份代码。
 
@@ -1060,11 +1060,11 @@ source install/share/autonomy/setup.bash
 
 ### 问题 · 图 4-4 时间基的三次换算
 
-![时间基三次换算：内部 common::Time → 消息 sec/nanosec → ROS 2 时间戳。](images/fig_time_bases.png)
+![时间基三次换算：内部 common::Time → 消息 sec/nanosec → ROS 2 时间戳。](images/diag_au_doc_fig_time_bases.png)
 
 **读图结论**：时间基三次换算：内部 common::Time → 消息 sec/nanosec → ROS 2 时间戳。
 
-*图源：docs/source/05_Framework/images/fig_time_bases.png*
+*自制图：依据 docs/source/05_Framework/images/fig_time_bases.png 重绘*
 
 时间基的三次换算：传感器层与内部时钟用 common::Time（100 ns 一个 tick，UTS 纪元 0001-01-01）；消息层常用 sec + nanosec 的 proto 时间戳（Unix 纪元）；ROS 2 侧为 int32 sec + uint32 nanosec（与 ROS builtin_interfaces/Time 一致）。UTS 与 Unix 纪元相差 719162 天，内部 → 消息时必须减去偏移，用 TimeToNanoseconds 而不是手算——消息年龄出现 $10^{12}$ 秒量级基本可以断定少减了 UTS 偏移或把纳秒当成了微秒。换算放在边界层，域内只用公共时间类型；二进制文件一律小端。
 
@@ -1115,11 +1115,11 @@ source install/share/autonomy/setup.bash
 
 ### 形式化 · 图 4-7 模块装配顺序与接口面
 
-![模块装配六步固定顺序：CLI 解析 → Init → 加载配置 → 注入 TF → 构造 Server → 等待退出。](images/fig_module_assembly.png)
+![模块装配六步固定顺序：CLI 解析 → Init → 加载配置 → 注入 TF → 构造 Server → 等待退出。](images/diag_au_doc_fig_module_assembly.png)
 
 **读图结论**：模块装配六步固定顺序：CLI 解析 → Init → 加载配置 → 注入 TF → 构造 Server → 等待退出。
 
-*图源：docs/source/05_Framework/images/fig_module_assembly.png*
+*自制图：依据 docs/source/05_Framework/images/fig_module_assembly.png 重绘*
 
 模块装配六步与接口面：CLI 解析（CLI::App + BindCommonOptions + ParseOrExit）→ autolink::Init → LoadModuleConf → 静态 TF 注入 + AutolinkTfListener::Start（只告警）→ std::make_shared<Server>(options) → autolink::WaitForShutdown() 后逆序释放。第 4 步的容错是刻意的：TF 上游晚起时只打 map←base_link may be unavailable，进程仍能加载插件、暴露 service，便于单独排查；代价是「进程健康但算不出路径」，排查时要主动看这条 warning。第 5 步把插件注册表、代价地图、action server 全在构造期建好——配置错误在启动时暴露，构造成功后注册表不再变化。
 
@@ -1168,11 +1168,11 @@ source install/share/autonomy/setup.bash
 
 ### 形式化 · 图 4-10 配置查找顺序
 
-![配置从显式路径逐级回退到默认值；第 2、4 道互斥，越靠前的命中越先决定结果。](images/fig_conf_funnel.png)
+![配置从显式路径逐级回退到默认值；第 2、4 道互斥，越靠前的命中越先决定结果。](images/diag_au_doc_fig_conf_funnel.png)
 
 **读图结论**：配置从显式路径逐级回退到默认值；第 2、4 道互斥，越靠前的命中越先决定结果。
 
-*图源：docs/source/05_Framework/images/fig_conf_funnel.png*
+*自制图：依据 docs/source/05_Framework/images/fig_conf_funnel.png 重绘*
 
 配置查找是一道五级瀑布，任何一级命中即停：1) conf_file 是绝对路径或含 / → 以 AUTONOMY_CONF_PATH 解析（不再拼模块前缀，相对路径依赖 CWD）；2) AUTONOMY_CONFIG_DIR 非空 → <CONFIG_DIR>/<module>/<file>；3) <AUTONOMY_CONF_PATH 每个根>/<module>/conf/<file>；4) 第 2 道未生效时 → `$HOME/.autonomy/config/<module>/<file>`（与第 2 道互斥，防止用户目录旧配置覆盖现场配置）；5) 三个根 × 两种布局共 6 个候选（share/ 优先于源码目录）。三个根的 WorkRoot 还有三级退化：AUTONOMY_PATH → InstalledPrefix() → kLibraryInstallDir。确认实际读了哪份文件，只看日志 load conf: <path>；未命中日志会直接提示 set AUTONOMY_PATH or AUTONOMY_CONF_PATH。
 
@@ -1235,11 +1235,11 @@ source install/share/autonomy/setup.bash
 
 ### 边界 · 图 4-14 三条注册路径与各自的类名来源，决定插件能否被找到
 
-![插件能否被找到取决于三条注册路径与类名来源，名字对不上就加载失败。](images/fig_plugin_paths.png)
+![插件能否被找到取决于三条注册路径与类名来源，名字对不上就加载失败。](images/diag_au_doc_fig_plugin_paths.png)
 
 **读图结论**：插件能否被找到取决于三条注册路径与类名来源，名字对不上就加载失败。
 
-*图源：docs/source/05_Framework/images/fig_plugin_paths.png*
+*自制图：依据 docs/source/05_Framework/images/fig_plugin_paths.png 重绘*
 
 插件能否被找到取决于三条注册路径与类名来源：宏注册（CLASS_LOADER_REGISTER_CLASS，文件尾静态初始化，宏没有名字参数）、PluginManager 显式注册、以及配置文件里的 plugin 条目（别名在 plugin_ids.hpp / plugin_registry.cpp）。三条路径最终都把「名字 → 类」写进同一张注册表，所以同一个插件用别名或类名都能查到，但错一处就表现为「进程起来了、功能永远返回失败」。四个阶段：注册（静态初始化，类名查不到）→ 加载（.so 路径错或 ABI 不匹配）→ 创建（构造抛异常，实例为空）→ 配置（Initialize() 失败，模块拒绝启动）。插件与主程序必须用同一套编译器与标准库构建。
 
@@ -1309,11 +1309,11 @@ CreateInstance(name) 是三级瀑布：已加载则工厂创建；否则 CheckAn
 
 ### 验证 · 图 4-17 多路传感器合流的派发规则，以及三条限幅约束
 
-![里程计直通派发不进队列，其余传感器按 sensor_id 分队列合流并限幅。](images/fig_sensor_merge.png)
+![里程计直通派发不进队列，其余传感器按 sensor_id 分队列合流并限幅。](images/diag_au_doc_fig_sensor_merge.png)
 
 **读图结论**：里程计直通派发不进队列，其余传感器按 sensor_id 分队列合流并限幅。
 
-*图源：docs/source/05_Framework/images/fig_sensor_merge.png*
+*自制图：依据 docs/source/05_Framework/images/fig_sensor_merge.png 重绘*
 
 多路传感器合流的三条规则与三条限幅约束：里程计直通——AddSensorData 里 kOdometry 直接 Dispatch，不进队列（它是控制回路的输入，排队会引入一拍延迟）；其余按 sensor_id 分一条 BlockingQueue 先进先出；每拍取各队列头部最早的一条 $t^* = \min(\mathrm{head\_time}(q_k))$，取走一条后重新比较，直到某一队列为空。单队列内时间必须递增，违反即 CHECK_LE abort（Non-sorted data on queue）；只有一条队列时直通零开销。阻塞的队列被记进 blocker_，通过 GetBlocker() 读出，是排查「数据停滞」的唯一有效线索。
 
@@ -1411,11 +1411,11 @@ CreateInstance(name) 是三级瀑布：已加载则工厂创建；否则 CheckAn
 
 ### 问题 · 图 5-2 启动文件的四种粒度
 
-![启动文件四种粒度：完整栈、任务栈、场景栈与单模块专项 launch。](images/fig_launch_layers.png)
+![启动文件四种粒度：完整栈、任务栈、场景栈与单模块专项 launch。](images/diag_au_doc_fig_launch_layers.png)
 
 **读图结论**：启动文件四种粒度：完整栈、任务栈、场景栈与单模块专项 launch。
 
-*图源：docs/source/04_Running/images/fig_launch_layers.png*
+*自制图：依据 docs/source/04_Running/images/fig_launch_layers.png 重绘*
 
 启动文件有四种粒度：完整栈 autonomy.launch（九个模块）、task.launch（planning + control + task 三进程）、examples/ 下的场景栈、以及 {recorder, replay, safety, monitor} 专项启动文件。图模式的 <dag_conf> 把多个小节点放进一个进程，省去跨进程开销；binary 模式让单个域可以独立重启。每个 module 有四个属性：装载方式（type=binary 或 dag_conf）、process_name、exception_handler（respawn 或 exit）、respawn_limit（系统栈统一为 3）。唯一用 exit 的是 sim_fullstack.launch 里的 autosim——它是 L0 数据源，重启后状态与上层不同步。
 
@@ -1463,11 +1463,11 @@ CreateInstance(name) 是三级瀑布：已加载则工厂创建；否则 CheckAn
 
 ### 形式化 · 图 5-6 一次导航的七个步骤
 
-![目标从 gRPC 进、速度从 control 出；第 6 步 /cmd_vel 锁在 20 Hz，与 50 ms 模型对齐。](images/fig_nav_datapath.png)
+![目标从 gRPC 进、速度从 control 出；第 6 步 /cmd_vel 锁在 20 Hz，与 50 ms 模型对齐。](images/diag_au_doc_fig_nav_datapath.png)
 
 **读图结论**：目标从 gRPC 进、速度从 control 出；第 6 步 /cmd_vel 锁在 20 Hz，与 50 ms 模型对齐。
 
-*图源：docs/source/01_Instructions/images/fig_nav_datapath.png*
+*自制图：依据 docs/source/01_Instructions/images/fig_nav_datapath.png 重绘*
 
 一次导航的七步：1) gRPC 或任务通道写入目标 → /goal_pose（PoseStamped）；2) task 把目标转成一次导航请求交给行为树；3) planning 读当前位姿与全局代价地图校验可达性；4) 全局规划生成路径 → /plan（nav_msgs/Path），任务层默认 far_planner、PlannerServer 缺省 navfn_planner；5) 控制器按控制周期生成候选或求解出带时戳轨迹；6) control 以 controller_frequency: 20 输出 /cmd_vel；7) autodriver 或 autosim 消费速度并回写轮速与里程计。第 6 步与频率强绑定：20 Hz 即 50 ms 一拍，必须与 MPPI 的 model_dt: 0.05 一致，否则预测轨迹与真实执行错位，表现为系统性超调或滞后。
 
@@ -1563,11 +1563,11 @@ autolink launch list
 
 ### 边界 · 图 5-10 启动的三个阶段与每段的失败特征
 
-![启动分进程拉起、拓扑建立、业务就绪三段，每段失败特征不同。](images/fig_run_phases.png)
+![启动分进程拉起、拓扑建立、业务就绪三段，每段失败特征不同。](images/diag_au_doc_fig_run_phases.png)
 
 **读图结论**：启动分进程拉起、拓扑建立、业务就绪三段，每段失败特征不同。
 
-*图源：docs/source/04_Running/images/fig_run_phases.png*
+*自制图：依据 docs/source/04_Running/images/fig_run_phases.png 重绘*
 
 启动分三个阶段，每段有不同失败特征：进程拉起（二进制不存在、动态库缺失、配置找不到 → 立即退出或 respawn 达上限）；拓扑建立（autolink::Init 失败、通道名冲突、AUTOLINK_LAUNCH_PATH 路径错 → node list 缺进程）；数据流动（进程在、通道在，但频率不对或根本没有数据 → 查上游与配置）。源码树内运行时注意仓库根必须是工作目录，且 data/maps 必须存在——读不到 .pbstream 时启动阶段 CHECK 失败直接中止，原文 State file must be a .pbstream file. 或 Failed to open proto stream，看到就去查路径，不要查 SLAM 算法。
 
@@ -1590,11 +1590,11 @@ autolink launch list
 
 ### 边界 · 图 5-12 respawn 与 exit
 
-![系统栈九个模块统一 exception_handler=respawn、respawn_limit=3。](images/fig_respawn_policy.png)
+![系统栈九个模块统一 exception_handler=respawn、respawn_limit=3。](images/diag_au_doc_fig_respawn_policy.png)
 
 **读图结论**：系统栈九个模块统一 exception_handler=respawn、respawn_limit=3。
 
-*图源：docs/source/04_Running/images/fig_respawn_policy.png*
+*自制图：依据 docs/source/04_Running/images/fig_respawn_policy.png 重绘*
 
 respawn 策略：系统栈九个模块统一 exception_handler=respawn、respawn_limit=3。某域被重启 3 次后不再出现在 node list，说明它在启动阶段就失败（配置或插件）——达到上限时进程停住反而便于看首条错误，不要提高上限。依赖是数据依赖，不是启动依赖：control 可以先起，但没有 /plan 时只是不输出速度；这种「沉默降级」让顺序错误的代价从崩溃变成不工作，所以必须主动验证。唯一用 exit 的是 sim_fullstack.launch 里的 autosim：它是 L0 数据源，重启后状态与上层不同步。
 
@@ -1619,11 +1619,11 @@ respawn 策略：系统栈九个模块统一 exception_handler=respawn、respawn
 
 ### 验证 · 图 5-14 环境变量按用途分组，每组决定一类可见性
 
-![环境变量按用途分四组：可见性、定位、数据与日志、运行时旋钮。](images/fig_env_groups.png)
+![环境变量按用途分四组：可见性、定位、数据与日志、运行时旋钮。](images/diag_au_doc_fig_env_groups.png)
 
 **读图结论**：环境变量按用途分四组：可见性、定位、数据与日志、运行时旋钮。
 
-*图源：docs/source/04_Running/images/fig_env_groups.png*
+*自制图：依据 docs/source/04_Running/images/fig_env_groups.png 重绘*
 
 环境变量按用途分四组：可见性（PATH、AUTOLINK_LAUNCH_PATH、AUTOLINK_LIB_PATH——缺了命令不存在、launch 找不到 XML、插件加载失败）；定位（AUTONOMY_PATH、AUTONOMY_CONF_PATH、AUTONOMY_CONFIG_DIR——缺了配置读不到或读到旧版本）；数据与日志（AUTONOMY_DATASETS、AUTONOMY_LOG_ROOT、GLOG_log_dir）；运行时旋钮（AUTOLINK_SHM_MAX_MSG_SIZE、AUTONOMY_PERCEPTION_ONNX_EP、AUTONOMY_HEALTH_SNAPSHOT_PATH）。AUTONOMY_PERCEPTION_ONNX_EP 只接受 cpu 或 cuda，传 cuda0 直接失败不回退；AUTONOMY_SETUP_ROS 与 AUTONOMY_SETUP_QUIET 只在 source 脚本那一刻读一次，不是运行期开关。
 
@@ -1710,11 +1710,11 @@ respawn 策略：系统栈九个模块统一 exception_handler=respawn、respawn
 
 ### 形式化 · 图 6-2 脚本按自身路径定位仓库，不依赖任何环境变量
 
-![环境脚本按自身路径定位仓库，导出 AUTONOMY_ROOT 等变量后才可运行。](images/fig_env_resolve.png)
+![环境脚本按自身路径定位仓库，导出 AUTONOMY_ROOT 等变量后才可运行。](images/diag_au_doc_fig_env_resolve.png)
 
 **读图结论**：环境脚本按自身路径定位仓库，导出 AUTONOMY_ROOT 等变量后才可运行。
 
-*图源：docs/source/02_Installation/images/fig_env_resolve.png*
+*自制图：依据 docs/source/02_Installation/images/fig_env_resolve.png 重绘*
 
 环境脚本按自身路径定位仓库，不依赖任何已设置的环境变量：路径含 share/autonomy 判定为 install 布局，否则源码布局；导出 AUTONOMY_ROOT、AUTONOMY_PATH、AUTONOMY_BUILD_DIR、AUTONOMY_PREFIX（其中 AUTONOMY_PATH 是配置五道闸最后一道的起点）。路径前置而非追加：已存在则跳过，保证当前构建优先于系统旧版本，重复 source 不会让 PATH 越写越长。install 布局还会从 PATH 剔除所有 */build/bin 与 */build/autonomy/bin，根治「装了新版却仍在跑旧二进制」。副作用是 mkdir -p 创建 AUTONOMY_CONFIG_DIR 与 ~/.autonomy/{maps,models,records,artifacts,cache,runtime}。
 
@@ -1755,11 +1755,11 @@ respawn 策略：系统栈九个模块统一 exception_handler=respawn、respawn
 
 ### 边界 · 图 6-5 频率判据是区间
 
-![频率判据是配置的 80%–120% 区间；低于下限或高于上限都属于发布异常。](images/fig_freq_threshold.png)
+![频率判据是配置的 80%–120% 区间；低于下限或高于上限都属于发布异常。](images/diag_au_doc_fig_freq_threshold.png)
 
 **读图结论**：频率判据是配置的 80%–120% 区间；低于下限或高于上限都属于发布异常。
 
-*图源：docs/source/04_Running/images/fig_freq_threshold.png*
+*自制图：依据 docs/source/04_Running/images/fig_freq_threshold.png 重绘*
 
 频率判据是一个区间：配置频率的 80%–120%。低于下限说明回调耗时过长或线程被饿死；高于上限（超过 120%）即疑重复发布。阈值来自配置而不是经验常数——排障时先说清通道的配置频率是多少，再看 hz 实测。其它判据：/cmd_vel 通道超时 1.0 s（monitor.pb.txt）、/cmd_vel 年龄上限 0.5 s（latency_watches）、静止位置抖动厘米级与零点几度（超过十厘米先查时间戳与外参）。控制频率低于 2 Hz 时，健康检查会先于主观感受报出问题。
 
@@ -1862,11 +1862,11 @@ ldd 的对象要用一个真实存在的可执行文件：autonomy.planning、au
 
 ### 问题 · 图 7-1 五条命令定位阶段
 
-![五条命令按层定位安装阶段：工具链 → 前缀 → 工程 → 会话 → 运行期依赖。](images/fig_install_triage.png)
+![五条命令按层定位安装阶段：工具链 → 前缀 → 工程 → 会话 → 运行期依赖。](images/diag_au_doc_fig_install_triage.png)
 
 **读图结论**：五条命令按层定位安装阶段：工具链 → 前缀 → 工程 → 会话 → 运行期依赖。
 
-*图源：docs/source/02_Installation/images/fig_install_triage.png*
+*自制图：依据 docs/source/02_Installation/images/fig_install_triage.png 重绘*
 
 五条命令按层定位安装阶段：cmake --version | head -1（工具链，低于 3.20 属工具链阶段）；ls /usr/local/lib/cmake | head -3（前缀层，为空说明依赖未装）；ls build/*/lib | head -3（工程层，无产物说明构建未成功）；echo `$AUTONOMY_BUILD_DIR`; which -a autonomy.planning（会话层，为空或路径不符说明未注入）；ldd `$(which autonomy.planning)` | grep -c 'not found'（运行期依赖，计数大于零说明缺库）。报错位置不等于出错位置——按层而不是按报错文字归类，才能一次改对地方。
 
@@ -1935,11 +1935,11 @@ ldd 的对象要用一个真实存在的可执行文件：autonomy.planning、au
 
 ### 形式化 · 图 7-5 四步定位的顺序
 
-![运行排障四步顺序：进程、通道、频率、行为，答否即停，不跳步。](images/fig_triage_tree.png)
+![运行排障四步顺序：进程、通道、频率、行为，答否即停，不跳步。](images/diag_au_doc_fig_triage_tree.png)
 
 **读图结论**：运行排障四步顺序：进程、通道、频率、行为，答否即停，不跳步。
 
-*图源：docs/source/04_Running/images/fig_triage_tree.png*
+*自制图：依据 docs/source/04_Running/images/fig_triage_tree.png 重绘*
 
 运行排障按四步顺序问，答否即停：进程（autolink node list——哪些进程已加入拓扑）→ 通道（autolink channel list -v / channel info <ch>——有没有写者与读者）→ 频率（autolink channel hz <ch>——是否落在配置的 80%–120%）→ 行为（autolink doctor 与业务闭环——环境变量、通道数、节点数是否一致）。看一个空通道先定位它在哪条链，再按顺序问；跳步会把时间浪费在无关层上。
 
@@ -1988,11 +1988,11 @@ configure 阶段报 Could NOT find Protobuf，还没进入编译；先别改源�
 
 ### 边界 · 图 7-7 三种集成方式的分岔
 
-![三条分岔对应三种代价：离线转换零运行期组件，桥接多进程，直连需同机链接。](images/fig_ros_paths.png)
+![三条分岔对应三种代价：离线转换零运行期组件，桥接多进程，直连需同机链接。](images/diag_au_doc_fig_ros_paths.png)
 
 **读图结论**：三条分岔对应三种代价：离线转换零运行期组件，桥接多进程，直连需同机链接。
 
-*图源：docs/source/04_Running/images/fig_ros_paths.png*
+*自制图：依据 docs/source/04_Running/images/fig_ros_paths.png 重绘*
 
 三条路径各有代价：A 离线转换（rosbag 转 .record 后回放，零运行期组件、不影响实时性，最常用，适合用公开数据集验证 SLAM）；B 跨主机 RTPS（编译开 -DAUTOLINK_ENABLE_FASTDDS=ON，由 AUTOLINK_DOMAIN_ID=80、AUTOLINK_IP、AUTOLINK_TOPOLOGY_BACKEND=rtps 控制，默认不开；同机跨进程走共享内存，不开 RTPS；选了 rtps 但未编译 FastDDS 时工厂直接报错不回退）；C 运行期桥接（两侧各有一套运行时，开销是两者之和，只应放在系统边界、作为独立进程单独重启限流，不能放进控制回路，否则延迟上升一个量级）。
 
@@ -2019,11 +2019,11 @@ cmake -DAUTOLINK_ENABLE_FASTDDS=ON ...
 
 ### 验证 · 图 7-8 rosbag 工具的八个子命令
 
-![八个子命令覆盖转换与检查；先认清三处差异：前导斜杠、压缩、未支持类型。](images/fig_bag_convert.png)
+![八个子命令覆盖转换与检查；先认清三处差异：前导斜杠、压缩、未支持类型。](images/diag_au_doc_fig_bag_convert.png)
 
 **读图结论**：八个子命令覆盖转换与检查；先认清三处差异：前导斜杠、压缩、未支持类型。
 
-*图源：docs/source/04_Running/images/fig_bag_convert.png*
+*自制图：依据 docs/source/04_Running/images/fig_bag_convert.png 重绘*
 
 autonomy.tools.rosbag 的八个子命令覆盖「转换 + 检查」各一半：convert 把 .bag 转成 .record（--preset backpack_2d 等预设决定话题映射与时间处理），info 检查 .record 的话题、条数与时长。转换的三处差异：时间戳要按 UTS / Unix 时基换算（相差 719162 天，用 TimeToNanoseconds 而不是手算）、消息类型要映射到 automsgs（找不到对应类型时按预设丢弃或报错）、QoS 与时钟语义不同（无 DDS 发现，回放是文件驱动）。转换一次，之后完全是本栈的数据流。
 
