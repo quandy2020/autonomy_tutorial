@@ -189,13 +189,13 @@ API 风格接近 ROS 2（节点、发布者、订阅者、服务、动作），�
 
 ### 边界 · 图 1-4 ROS 2 DDS 分层：从 Userland 到 DDS 实现
 
-![官方分层图，仅作对照：Autolink 同机走 INTRA / SHM 不经 DDS，只有跨机才编译 Fast DDS 走 RTPS](images/autolink_ros2_dds.png)
+![依据 ROS 2 官方分层重绘，仅作对照：Autolink 同机走 INTRA / SHM 不经 DDS，只有跨机才编译 Fast DDS 走 RTPS](images/diag_al_ros2_dds.png)
 
-**读图结论**：官方分层图，仅作对照：Autolink 同机走 INTRA / SHM 不经 DDS，只有跨机才编译 Fast DDS 走 RTPS
+**读图结论**：依据 ROS 2 官方分层重绘，仅作对照：Autolink 同机走 INTRA / SHM 不经 DDS，只有跨机才编译 Fast DDS 走 RTPS
 
-*图源：ROS 2 官方文档（非本仓库运行截图）*
+*自制图：依据 ROS 2 官方文档的分层图重绘（非本仓库运行截图）*
 
-ROS 2 的字节从用户代码到 DDS 实现要经过几层：Userland → rclcpp / rcl API → rmw → Abstract DDS API → 具体 DDS 实现；每层都在屏蔽厂商差异，也就每层都多一次转发与一份约定。这张官方分层图只作对照。Autolink 的选择是在同机路径上把发现、通道、传输收回自有实现：INTRA 走进程内对象直传，SHM 走共享内存写入即发布，都不经过 DDS；只有跨主机才编 Fast DDS 3.x 走 RTPS（见后文图 7-9「一条判断决定要不要编 Fast DDS」）。对照着看，才能说清「去掉抽象层」换来了什么、代价是什么。
+ROS 2 的字节从用户代码到 DDS 实现要经过几层：Userland → rclcpp / rcl API → rmw → Abstract DDS API → 具体 DDS 实现；每层都在屏蔽厂商差异，也就每层都多一次转发与一份约定。这张分层示意图按 ROS 2 官方文档重绘，只作对照。Autolink 的选择是在同机路径上把发现、通道、传输收回自有实现：INTRA 走进程内对象直传，SHM 走共享内存写入即发布，都不经过 DDS；只有跨主机才编 Fast DDS 3.x 走 RTPS（见后文图 7-9「一条判断决定要不要编 Fast DDS」）。对照着看，才能说清「去掉抽象层」换来了什么、代价是什么。
 
 与 ROS 2 的概念映射（概念对齐，语义不同）：
 
@@ -283,13 +283,13 @@ Autolink 是通信底座：一套 API 覆盖同进程、同机、跨机三层路
 
 组件负责「读配置、建通道、起定时器」，任务负责「按周期做一件事」。业务代码通常写在组件的方法里，由任务或回调触发。
 
-### 问题 · 图 2-2 一次写入的四步与三层职责
+### 问题 · 图 2-2 一次写入四步：写端只认 Writer<T>
 
-![写端只认 Writer<T>：声明、借出、提交、取走，四步固定顺序](images/fig_pub_steps.png)
+![写端只认 Writer<T>：声明、借出、提交、取走，四步固定顺序](images/diag_al_pub_steps.png)
 
 **读图结论**：写端只认 Writer<T>：声明、借出、提交、取走，四步固定顺序
 
-*图源：docs/source/03_Communication/images/fig_pub_steps.png*
+*自制图：依据 docs/source/03_Communication/images/fig_pub_steps.png 重绘*
 
 写端只有一个入口 `Writer<T>`。节点层只做声明（Node 持有 Writer / Reader / Service / Timer）；通道层管一块内存、一个序号、一次通知；传输层按部署形态选路：INTRA 传对象句柄、SHM 传块偏移、RTPS 序列化成字节。四步固定顺序：`AcquireMessage()` 借出 → 填字段 → `Write(ptr)` 提交（更新序号并通知等待者）→ `Observe()` 取走。真零拷贝路径为 `Loan()` + `Publish()`，Publish 只接受 Loan() 借出的消息。
 
@@ -435,13 +435,13 @@ autolink::Clear();                      // 退出前清理
 
 节点是通信层的容器：它持有读者、写者、服务、客户端与定时器，并负责把回调分发到执行器。本章按「建节点 -> 起名字 -> 看它持有什么 -> 回调怎么写 -> 进程怎么拆」展开：四阶段生命周期（图 3-1）、最小可运行节点（代码页）、命名规范（图 3-2）、节点持有什么（图 3-3）、回调三条纪律（图 3-4）、多节点与多进程（图 3-5），最后给出两条调试命令（代码页）。
 
-### 问题 · 图 3-1 节点生命周期与它持有的对象
+### 问题 · 图 3-1 节点生命周期：Init → CreateNode → 声明对象 → Observe → Clear
 
-![节点按 Init → CreateNode → 声明对象 → Observe → Clear 走完生命周期](images/fig_node_life.png)
+![节点按 Init → CreateNode → 声明对象 → Observe → Clear 走完生命周期](images/diag_al_node_life.png)
 
 **读图结论**：节点按 Init → CreateNode → 声明对象 → Observe → Clear 走完生命周期
 
-*图源：docs/source/03_Communication/images/fig_node_life.png*
+*自制图：依据 docs/source/03_Communication/images/fig_node_life.png 重绘*
 
 四步固定顺序：`Init` 初始化日志、调度器与拓扑（幂等）→ `CreateNode` 成为拓扑一员，可带命名空间 → 声明对象（CreateWriter / CreateReader / CreateService）→ `Observe()` 阻塞式分发入口，返回即节点停止 → `Clear()` 释放通道与线程、回收共享块。右侧是节点持有的五类对象及构造签名；Timer 独立构造、绑定调度器。一个进程通常只有一个主节点，要隔离回调应再开进程。
 
@@ -580,13 +580,13 @@ autolink node info planner -a   # 该节点的通道、服务、定时器
 
 理解通道要抓住三件事：两种消费模式、内存如何借出与归还、以及跨进程时模式如何变化。本章依次给出两种消费模式与三种内存路径（图 4-1）、回调读者与队列读者的六个维度对照（图 4-2）、借出与发布代码（代码页）、两个队列参数 pending_queue_size 与 read_fifo（图 4-3）、订阅关系四问（图 4-4）、命令行观察通道（代码页）与五条失败模式（图 4-5）。
 
-### 问题 · 图 4-1 两种消费模式与三种内存路径
+### 问题 · 图 4-1 两种消费模式与三种内存路径，看懂通道
 
-![回调只留最新一帧，队列按深度排队；三种内存路径由部署形态决定](images/fig_channel_modes.png)
+![回调只留最新一帧，队列按深度排队；三种内存路径由部署形态决定](images/diag_al_channel_modes.png)
 
 **读图结论**：回调只留最新一帧，队列按深度排队；三种内存路径由部署形态决定
 
-*图源：docs/source/03_Communication/images/fig_channel_modes.png*
+*自制图：依据 docs/source/03_Communication/images/fig_channel_modes.png 重绘*
 
 回调模式 `CreateReader<T>(name, callback)` 只保留最新一帧：写端连续发布 f1..f5，慢读者拿到的永远是最后一帧，代价是丢中间帧。队列模式 `CreateReader<T>(ChannelName, pending_queue_size, read_fifo)` 按深度排队、先进先出，代价是内存与延迟随积压增长；`read_fifo=true` 严格按写入顺序读，适合录制与离线回放，`false` 优先最新。下半部分是同一段代码的三种内存路径：INTRA 同进程传对象句柄不拷贝；SHM 同机跨进程写一次、读者持引用；RTPS 跨主机线上序列化、需显式开启。
 
@@ -1083,13 +1083,13 @@ timer.Start();
 
 混合使用是常见模式：通道回调只更新最新状态，定时器按固定频率消费该状态并输出控制，让控制频率不受数据到达节奏影响。
 
-### 边界 · 图 6-5 两套调度策略与各自的配置字段
+### 边界 · 图 6-5 两套调度策略：classic 按组切 CPU，choreography 把任务钉到处理器
 
-![调度二选一：classic 按组切 CPU，choreography 把任务直接钉到处理器](images/fig_scheduler_policies.png)
+![调度二选一：classic 按组切 CPU，choreography 把任务直接钉到处理器](images/diag_al_scheduler_policies.png)
 
 **读图结论**：调度二选一：classic 按组切 CPU，choreography 把任务直接钉到处理器
 
-*图源：docs/source/03_Communication/images/fig_scheduler_policies.png*
+*自制图：依据 docs/source/03_Communication/images/fig_scheduler_policies.png 重绘*
 
 `conf/<ProcessGroup>.conf` 的 `scheduler_conf.policy` 二选一：`classic` 按「组」切 CPU（groups[].name / processor_num / affinity / cpuset / processor_policy / tasks[].prio）；`choreography` 把任务直接钉到处理器（processor_num / pool_processor_num / pool_cpuset / tasks[].name / processor / prio）。文件缺失走 ADEBUG 直接回落 classic；policy 取值非法打 WARN 后回落；改完要重启进程（调度器是单例）。共同前提是协程不阻塞：出现同步 I/O、等锁或死循环时 prio 与 cpuset 都救不回来，这类工作要么拆成异步，要么移到独立线程。 仓库真实配置：`control_sched_classic.conf` 是 classic——组名 control、processor_num 8、cpuset 8-15、affinity range、processor_policy SCHED_OTHER、processor_prio 0，组内任务 `control_/autolink/planning`（prio 10）与 `canbus_/autolink/control`（prio 11）；affinity 的 range 让组内任务轮流落在 cpuset 上，1to1 让每个处理器固定绑一个任务。`control_sched_choreography.conf` 是 choreography——2 个固定处理器加 2 个池化处理器，pool_affinity range、pool_cpuset 12-15，任务写 processor: 0 表示钉到 0 号处理器；池化处理器只跑没被钉住的任务。任务名必须与注册时一致，格式一般是「角色名_通道名」，纯组件名也可以；写错不会报错，任务会落到池里跑——排查「明明配了却还在抖」时先看这一点。
 
@@ -1154,13 +1154,13 @@ timer.Start();
 
 启动编排只有三条规则：顺序等于书写顺序、模块必须容忍上游未就绪、配置用文件不用内联。守住这三条，「起不来」与「起来了但没数据」就能分开排查。本章依次给出 launch 模块写法（图 7-1）、launch 分层（图 7-2）、启动与停止命令（代码页）、子进程退出四选一（图 7-3）、组件生命周期（图 7-4）、插件四阶段（图 7-5）、两路日志（图 7-6）、12 组子命令（图 7-7）、四步排查（图 7-8）与 Fast DDS 开关（图 7-9）。
 
-### 问题 · 图 7-1 模块的两种写法与可写字段
+### 问题 · 图 7-1 launch 文件：两种模块写法与可写字段
 
-![XML 根节点 autolink，module 按出现顺序拉起，没有 after，也没有就绪等待](images/fig_launch_anatomy.png)
+![XML 根节点 autolink，module 按出现顺序拉起，没有 after，也没有就绪等待](images/diag_al_launch_anatomy.png)
 
 **读图结论**：XML 根节点 autolink，module 按出现顺序拉起，没有 after，也没有就绪等待
 
-*图源：docs/source/03_Communication/images/fig_launch_anatomy.png*
+*自制图：依据 docs/source/03_Communication/images/fig_launch_anatomy.png 重绘*
 
 XML 根节点是 `autolink`，子节点 `module` 按出现顺序逐个拉起，没有 after，也没有就绪等待。module 可写的键：name、type、process_name、dag_conf、plugin、sched_name、exception_handler、respawn_limit、nice / cpuprofile。`type=binary` 把 process_name 按空白切成 argv、每个模块是独立进程；`type=library`（缺省）由 mainboard 加载 .so，dag_conf 必填（可重复，每项一个 -d）、plugin 追加 --plugin（可多个）、sched_name 指定调度配置文件。两个易踩的缺省值：漏写 type 按 library 处理而 dag_conf 为空，启动器直接报 library dag conf is null 并跳过该模块；漏写 process_name 用 mainboard_default_<pid>，日志里认不出是哪一个。
 
@@ -1240,11 +1240,11 @@ autolink node list
 
 ### 直觉 · 图 7-3 子进程退出后的四种分支
 
-![子进程退出先看退出码，再看 handler 与重启次数；超限只记账、不重启](images/fig_launch_guard.png)
+![子进程退出先看退出码，再看 handler 与重启次数；超限只记账、不重启](images/diag_al_launch_guard.png)
 
 **读图结论**：子进程退出先看退出码，再看 handler 与重启次数；超限只记账、不重启
 
-*图源：docs/source/03_Communication/images/fig_launch_guard.png*
+*自制图：依据 docs/source/03_Communication/images/fig_launch_guard.png 重绘*
 
 判断顺序固定：先看退出码，再看 handler 与已重启次数，最后一支只记账不重启。退出码 75（EX_TEMPFAIL，另一实例已持锁）跳过重启、只记一次；`handler=respawn` 且已重启次数 < limit（缺省 3）时重新 StartProcess 并计数 +1；`handler=exit` 在任意子进程退出时触发，置 shutdown、停掉整组进程；其它情况只记账，全组都死后退出。一个启动文件只允许一份：锁文件 `/tmp/autolink.launch.<name>.lock`，flock 独占非阻塞，拿不到就打印持锁 PID 并以 75 退出。stop 是两段式：先 SIGTERM 让进程自己收尾，3 秒未退出再 SIGKILL。
 
@@ -1276,11 +1276,11 @@ ComponentConfig 只有四个字段：name（组件名，日志与进程标识里
 
 ### 形式化 · 图 7-5 插件四阶段与两条硬约束
 
-![插件四阶段：注册 → 选择 → 初始化 → 运行；主程序只认接口，实现由配置选](images/fig_plugin_life.png)
+![插件四阶段：注册 → 选择 → 初始化 → 运行；主程序只认接口，实现由配置选](images/diag_al_plugin_life.png)
 
 **读图结论**：插件四阶段：注册 → 选择 → 初始化 → 运行；主程序只认接口，实现由配置选
 
-*图源：docs/source/03_Communication/images/fig_plugin_life.png*
+*自制图：依据 docs/source/03_Communication/images/fig_plugin_life.png 重绘*
 
 插件生命周期四阶段：01 注册（实现类声明插件宏、导出符号，启动时写入注册表）→ 02 选择（配置里写实现名，按名字查表，找不到即失败）→ 03 初始化（传入配置与依赖，读参数、分配资源）→ 04 运行（每次调用执行一次，不修改全局状态），运行之后还有一步进程退出或卸载时统一销毁。主程序只认接口名，实现由配置选；换实现不改编译，换接口才重新编译。四条 ABI 约束违反后的现象都在运行期：同一编译器版本、同一 C++ 标准库、同一第三方库版本、同一构建类型（Debug 与 Release 混用断言与内联行为不同）。接口约定四条：不持有框架对象、无全局可变状态、输入只读、输出显式返回。
 
@@ -1292,11 +1292,11 @@ ComponentConfig 只有四个字段：name（组件名，日志与进程标识里
 
 ### 边界 · 图 7-6 两路日志的分工与打印纪律
 
-![同步 glog 写启动与致命错误，异步 AsyncLogger 写高频运行期信息](images/fig_log_paths.png)
+![同步 glog 写启动与致命错误，异步 AsyncLogger 写高频运行期信息](images/diag_al_log_paths.png)
 
 **读图结论**：同步 glog 写启动与致命错误，异步 AsyncLogger 写高频运行期信息
 
-*图源：docs/source/03_Communication/images/fig_log_paths.png*
+*自制图：依据 docs/source/03_Communication/images/fig_log_paths.png 重绘*
 
 两路日志分工：同步路径 `glog` 负责启动、致命错误与断言，立即写 stderr 与文件；异步路径 `AsyncLogger` 负责高频运行期信息，入队 → 后台线程 → 落盘，保证高频率信息不拖慢控制回路。级别与生产策略：INFO 状态与关键事件（保留，控制频率）、WARNING 可恢复异常（保留）、ERROR 功能失败（保留并上报）、FATAL 不可继续（触发退出）。四条打印纪律：不在控制周期内逐帧打印（每帧一行会把 20 Hz 回路拖成个位数）；不在回调里同步写文件（阻塞分发线程，尾部延迟先坏）；打印状态变化而非状态本身；错误日志带上下文（通道名、目标点、耗时缺一难复现）。默认目录 `$HOME/.autonomy/log`，可用 `GLOG_log_dir` 覆盖。 初始化：进程入口调 `autolink::Init("autonomy.planning")` 会同时完成 glog 与异步日志初始化；只需要日志、不需要运行时的小工具单独调用 `autolink::InitLogging("autolink_tool")`，幂等，重复调用不会创建第二套后台线程。文件位置：默认目录 `$HOME/.autonomy/log`，可用环境变量 `GLOG_log_dir` 覆盖；文件名含进程名与主机；按大小轮转，由 glog 参数控制；容器与板端常把日志目录改到挂载卷，避免重启即丢，改目录只改环境变量不改代码。与指标的分工：日志回答「发生了什么」，指标回答「有多快、有多少」；周期性的数值变化用指标，离散事件用日志，把周期数据写进日志是最常见的日志膨胀原因。
 
@@ -1332,11 +1332,11 @@ ComponentConfig 只有四个字段：name（组件名，日志与进程标识里
 
 ### 验证 · 图 7-9 一条判断决定要不要编 Fast DDS
 
-![通道两端同机就不必编 Fast DDS；跨机链路才需要 RTPS](images/fig_fastdds_gate.png)
+![通道两端同机就不必编 Fast DDS；跨机链路才需要 RTPS](images/diag_al_fastdds_gate.png)
 
 **读图结论**：通道两端同机就不必编 Fast DDS；跨机链路才需要 RTPS
 
-*图源：docs/source/03_Communication/images/fig_fastdds_gate.png*
+*自制图：依据 docs/source/03_Communication/images/fig_fastdds_gate.png 重绘*
 
 一条判断：通道两端是否在同一台机器上（看部署拓扑，不看代码）。是：不编 Fast DDS，同进程走 INTRA 传对象句柄、同机跨进程走 SHM 写一次读者持引用，两者都靠拓扑发现，没有 DDS 的周期宣告，`AUTOLINK_TOPOLOGY_BACKEND` 保持 local。否：编 + 配两件事——编：`bash docker/install/install_fastdds.sh`，`cmake -S autolink -B autolink/build-fastdds -DAUTOLINK_BUILD_TEST=ON -DAUTOLINK_ENABLE_FASTDDS=ON`，`cmake --build autolink/build-fastdds -j`，再用 `ctest --test-dir autolink/build-fastdds -R 'rtps_transceiver|topology_backend_factory|rtps_topology_backend' -V` 验证；配：`export AUTOLINK_TOPOLOGY_BACKEND=rtps`。基线是 Fast DDS 3.x（pin v3.6.2），不支持 2.x，链接 fastdds + fastcdr，FetchContent 需 OpenSSL；系统仅有 2.x 时 CMake 直接 FATAL，首次打开开关要 wipe 旧 build-fastdds，跑明文测例前 unset `AUTOLINK_RTPS_SECURITY` 与 `AUTOLINK_RTPS_SECURITY_DIR`。
 
@@ -1358,15 +1358,15 @@ ComponentConfig 只有四个字段：name（组件名，日志与进程标识里
 
 禁多播时起 Discovery Server：`fast-discovery-server -i 0.0.0.0 -p 11811`，另一端 `export AUTOLINK_DISCOVERY_SERVER=192.168.1.10:11811`。上车前三步：编（ctest -R rtps_transceiver）、连（两端 domain 与 IP 对齐，先跑 ping）、量（1 MiB 单向与 p99，别只看均值）。
 
-### 验证 · 图 7-10 Fast DDS 官方横幅（跨主机传输引擎来源）
+### 验证 · 图 7-10 Fast DDS：跨主机才启用的传输引擎
 
-![仅跨主机时编译：cmake -DAUTOLINK_ENABLE_FASTDDS=ON；默认 local 构建（INTRA / SHM）不受影响](images/fastdds_banner_pad.png)
+![仅跨主机时编译：cmake -DAUTOLINK_ENABLE_FASTDDS=ON；默认 local 构建（INTRA / SHM）不受影响](images/diag_al_fastdds_banner.png)
 
 **读图结论**：仅跨主机时编译：cmake -DAUTOLINK_ENABLE_FASTDDS=ON；默认 local 构建（INTRA / SHM）不受影响
 
-*图源：Fast DDS 官方资料（非本仓库运行截图）*
+*自制图：依据 Fast DDS 官方横幅重绘（非本仓库运行截图）*
 
-Fast DDS 官方横幅，只标明跨主机传输引擎的来源，不是本仓库运行截图，也不意味着构建需要全部 Fast DDS 组件。何时需要它由一条判断决定：只有跨主机部署才编译，命令是 `cmake -DAUTOLINK_ENABLE_FASTDDS=ON`，运行时配合 `AUTOLINK_TOPOLOGY_BACKEND=rtps`；默认 local 构建（进程内 INTRA 与同机 SHM）不受影响。单机开发、单容器调试都不需要打开这个开关；打开后增加的编译面与排障面，是跨机通信必须付的成本。 同名开关的完整操作、环境变量与双机验证见前一页（图 7-9）。
+Fast DDS 横幅按官方资料重绘，只标明跨主机传输引擎的来源，不是本仓库运行截图，也不意味着构建需要全部 Fast DDS 组件。何时需要它由一条判断决定：只有跨主机部署才编译，命令是 `cmake -DAUTOLINK_ENABLE_FASTDDS=ON`，运行时配合 `AUTOLINK_TOPOLOGY_BACKEND=rtps`；默认 local 构建（进程内 INTRA 与同机 SHM）不受影响。单机开发、单容器调试都不需要打开这个开关；打开后增加的编译面与排障面，是跨机通信必须付的成本。 同名开关的完整操作、环境变量与双机验证见前一页（图 7-9）。
 
 ---
 
@@ -1518,11 +1518,11 @@ autolink channel hz /tutorial/demo -w 2
 
 ### 验证 · 图 8-4 六个决策与它们各自影响的指标
 
-![六个决策分别影响延迟、带宽、抖动与兼容性，按部署形态逐项权衡](images/fig_comm_decisions.png)
+![六个决策分别影响延迟、带宽、抖动与兼容性，按部署形态逐项权衡](images/diag_al_comm_decisions.png)
 
 **读图结论**：六个决策分别影响延迟、带宽、抖动与兼容性，按部署形态逐项权衡
 
-*图源：docs/source/03_Communication/images/fig_comm_decisions.png*
+*自制图：依据 docs/source/03_Communication/images/fig_comm_decisions.png 重绘*
 
 六个决策及主要影响：发现（加入拓扑按需查询 vs 周期宣告与匹配）影响小包延迟与启动时间；默认传输（同机共享内存 vs UDP 或共享内存可选）影响大包单向延迟；序列化（protobuf 仅跨主机 vs CDR 全路径）影响大包成本；回调模型（固定执行器分发 vs 可配置执行器与回调组）影响抖动；消息所有权（借出、发布、引用 vs 序列化拷贝为主）决定能否走零拷贝；兼容性（自有接口 vs 标准 IDL 与 QoS）决定生态与互操作。
 

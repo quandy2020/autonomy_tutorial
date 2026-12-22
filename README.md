@@ -25,14 +25,14 @@
 | Ansible 运维发布 | `ansible/` | 7 | 80 | 48 | 1575 | `deploy.sh` 十二种模式与十道关口、五套环境、交叉 Profile 与工具链隔离、模块增量发布边界、滚动发布与回滚、CI/CD 晋级校验 |
 | **合计** | — | **64** | **728** | **477** | **13371** | 9 个主题 |
 
-统计口径（2026-12-22 19:35 远端 `/home/quandy/workspace/github/autonomy/src/tutoiral` 实测）：PPT 页数按 PPTX 包内 `ppt/slides/slideN.xml` 计数；配图为各册 Markdown 引用的图片数（与 PPT 含图页数、读图结论数一致，均为 477）；MD 行数为 `wc -l` 总行数。上一版 715 页，本版 728 页。
+统计口径（2026-12-22 20:08 远端 `/home/quandy/workspace/github/autonomy/src/tutoiral` 实测）：PPT 页数按 PPTX 包内 `ppt/slides/slideN.xml` 计数；配图为各册 Markdown 引用的图片数（与 PPT 含图页数、读图结论数一致，均为 477）；MD 行数为 `wc -l` 总行数。上一版 715 页，本版 728 页。
 
 ## 本版要点（v3.0-textbook）
 
 - **教科书结构落地**：封面 → 如何使用本教材 → 学习地图（目录）→ 导读图（图 0-x）→ 各章（章扉页 → 正文 → 章末复盘）→ 全册复盘。9 册 64 章逐章具备：本章问题、学习目标、前置知识、核心概念、机制、案例、常见误解、验证判据、本章总结、遗留问题与待确认，以及「约束 → 设计 → 验证」追溯表。
 - **设计系统统一**：`tutorial_build/tokens.py`（v3.0-textbook）为唯一视觉来源；白底黑字、蓝色页码徽章、读图结论蓝标签、黄色结论条；不使用方块内彩色竖线；台大陈蕴浓课程 PPT 风格参考。
 - **图为主证**：477 张图 = 477 条读图结论（图页页眉蓝色「读图结论」标签 + 一行判断）；无 subtitle 的 46 张图由 `figure_conclusions.CONCL` 补齐，0 张落到首句兜底。
-- **图片格式与排版统一**：449 张静态图统一为 2480×1134 RGB PNG，28 张自制动图统一为 1240×567 P GIF（loop=0、128 色，帧数与总时长不变）；GIF 页统一垫首帧 poster 再叠 GIF；全部含图页图片框唯一 (0.62, 1.4202, 12.093, 5.5296) in；9/9 使用说明页版式与字号对齐，autolink 代码卡垂直居中，autosim 图框/角标/credit 收口；9 册 Markdown 64 章阅读路线统一为同一格式。
+- **图片格式与排版统一**：449 张静态图统一为 2480×1134 RGB PNG，28 张自制动图统一为 1240×567 P GIF（loop=0、128 色，帧数与总时长不变）；GIF 页统一垫首帧 poster 再叠 GIF；全部含图页图片框唯一 (0.62, 1.4202, 12.093, 5.5296) in；静态图统一卡片底板：与 autosim 原生图卡同几何（白底 + 白卡 (20,71)–(2461,1065) px、`#DAE2ED` 2 px 描边、圆角 15 px、柔和投影），内容按有效 bbox 裁切后居中适配内区 2361×942 px，405 张静态图（8 册）全部套用，44 张 autosim 原生图卡保留原图；automsgs 10 张 + autonomy 1 张全宽表统一 12.13 in（结论条 12.1 in），autonomy 7 张代码页右栏文本框宽度对齐其余 8 册；9/9 使用说明页版式与字号对齐，autolink 代码卡垂直居中，autosim 图框/角标/credit 收口；9 册 Markdown 64 章阅读路线统一为同一格式。
 - **字体与公式**：中文 Noto Sans CJK SC，拉丁 Helvetica Neue，等宽 DejaVu Sans Mono，公式 Cambria Math（LaTeX → OMML，共 152 个去重 span）；全 9 册 728 页字体实测一致。
 - **Markdown 同构**：`## 第 N 章` 问题句标题 → `### 阶段 · 图号 标题` → `### 小结 · 第 N 章复盘`；119 条锚点链接 0 坏链。
 - **真实材料**：Autolink 与 Automsgs 各 2 页 2026-12-21 容器 SpaceHero 实测终端记录；Automsgs 第 9 章按 590 个源文件 include 统计给出跨模块链路；Autosim 引用 Habitat / MuJoCo / Fake / Isaac / GzSim 外部素材与动图；自制架构图、流程图与 28 张自制动图。
