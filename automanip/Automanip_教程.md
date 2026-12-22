@@ -41,7 +41,7 @@
 - 读图结论：蓝色标签，一句话给出图的判断。
 - 黄色结论条：边界或结论，取自文档、源码或实测。
 - 待确认：仓库内未核实，不得当作最终结论。
-- `命令`：等宽字，可直接复制执行。
+- 等宽字（如 `命令`）：可直接复制执行。
 
 > 一句话：每章从「本章问题」出发，到「章末复盘」收口；先图后字，先结论后证据。
 
@@ -50,15 +50,15 @@
 1. [第 1 章 机械臂规划栈的边界与默认行为是什么？](#第-1-章-机械臂规划栈的边界与默认行为是什么)
    - 两个子包、与 MoveIt2 对照、目标边界、进程与二进制
 2. [第 2 章 一条规划请求怎样变成带时间律的轨迹？](#第-2-章-一条规划请求怎样变成带时间律的轨迹)
-   - 规划流水线、六类适配器、四类规划器、时间参数化
+   - 规划流水线、六个适配器、四类规划器、时间参数化
 3. [第 3 章 bolza 来自哪里，支持哪些 OCP 求解器？](#第-3-章-bolza-来自哪里支持哪些-ocp-求解器)
    - 求解器族、十个模块、Problem 用法、MPC 与 MRT、与 OCS2 差异
 4. [第 4 章 六个 OCP 示例如何把模型、轨迹与目标送到 autoviz？](#第-4-章-六个-ocp-示例如何把模型轨迹与目标送到-autoviz)
    - 六个示例、编译与运行、autoviz 配置、话题表、资源解析
 5. [第 5 章 软件联调默认值离真机还差哪几步？](#第-5-章-软件联调默认值离真机还差哪几步)
    - 规划约定、执行约定、取消协议与 Servo、回归验证
-6. [第 6 章 先编译、再起 autoviz、最后跑 demo 的顺序为什么不能反？](#第-6-章-先编译再起-autoviz最后跑-demo-的顺序为什么不能反)
-   - 规划栈参数、失败模式、三步启动顺序
+6. [第 6 章 编译之后，autoviz 与 demo 谁先起？看不到模型先查哪里？](#第-6-章-编译之后autoviz-与-demo-谁先起看不到模型先查哪里)
+   - 规划栈参数、失败模式、启动顺序（编译先行）
 
 ### 导读 · 图 0-1 六个问题，一张图：Automanip 是什么、为什么、怎么用
 
@@ -161,13 +161,11 @@
 
 ### 问题 · 图 1-1 两个子包
 
-![规划栈借鉴 MoveIt 的分层：model/ 管 URDF/SRDF 与正运动学，motion/ 分碰撞、动力学、执行、运动学、场景与伺服，dispatch/ 提供动作服务与 Mo…](images/diag_amp_1_1.png)
+![规划栈借鉴 MoveIt 的分层：model/ 管 URDF/SRDF 与正运动学，motion/ 分碰撞、动力学、执行、运动学、场景与伺服，dispatch/ 提供动作服务与 MoveGroup 风格接口。](images/diag_amp_1_1.png)
 
-**读图结论**：规划栈借鉴 MoveIt 的分层：model/ 管 URDF/SRDF 与正运动学，motion/ 分碰撞、动力学、执行、运动学、场景与伺服，dispatch/ 提供动作服务与 Mo…
+**读图结论**：规划栈借鉴 MoveIt 的分层：model/ 管 URDF/SRDF 与正运动学，motion/ 分碰撞、动力学、执行、运动学、场景与伺服，dispatch/ 提供动作服务与 MoveGroup 风格接口。
 
 *自制图：依据 docs/source/09_Control 与 automanip 源码整理*
-
-**图解读**：规划栈借鉴 MoveIt 的分层：model/ 管 URDF/SRDF 与正运动学，motion/ 分碰撞、动力学、执行、运动学、场景与伺服，dispatch/ 提供动作服务与 MoveGroup 风格接口。
 
 **图中要点**：
 
@@ -196,9 +194,9 @@
 
 ### 形式化 · 图 1-3 目标边界
 
-![这些默认值用于软件联调。真机使用前须验证驱动侧看门狗、取消响应和独立急停。](images/diag_amp_1_3.png)
+![固定工位 runtime 已实现规划与反馈监控，真机验收待完成；Setup GUI、Bullet、warehouse、RViz 明确不做，驱动力矩施加在模块外。](images/diag_amp_1_3.png)
 
-**读图结论**：这些默认值用于软件联调。真机使用前须验证驱动侧看门狗、取消响应和独立急停。
+**读图结论**：固定工位 runtime 已实现规划与反馈监控，真机验收待完成；Setup GUI、Bullet、warehouse、RViz 明确不做，驱动力矩施加在模块外。
 
 *自制图：依据 docs/source/09_Control 与 automanip 源码整理*
 
@@ -239,7 +237,7 @@
 
 *图源：MoveIt2 官方仓库（非本仓库运行截图）。*
 
-MoveIt2 官方动图，仅作对照。automanip 的接口形态与 MoveIt 同构：MoveGroup 兼容入口、规划器（pilz / ompl / chomp / stomp）、固定顺序的六步适配器链、动作三段式执行；但数据与通信换了底座——消息走 automsgs/protobuf，通信走 autolink，规划栈与 bolza 求解器可独立构建，不依赖 ROS 或 RViz。看这张动图时，把它当成「MoveIt 长什么样」的参照，差异清单见图 3-6「bolza 与 OCS2 的差异」与第 1 章的关系表。
+MoveIt2 官方动图，仅作对照。automanip 的接口形态与 MoveIt 同构：MoveGroup 兼容入口、规划器（pilz / ompl / chomp / stomp）、固定顺序的六步适配器链、动作三段式执行；但数据与通信换了底座——消息走 automsgs/protobuf，通信走 autolink，规划栈与 bolza 求解器可独立构建，不依赖 ROS 或 RViz。看这张动图时，把它当成「MoveIt 长什么样」的参照，差异清单见图 1-2「与 MoveIt2 的关系」与第 1 章关系表。
 
 ---
 
@@ -260,7 +258,7 @@ MoveIt2 官方动图，仅作对照。automanip 的接口形态与 MoveIt 同构
 **验证判据**
 
 - ✓ 说出两个子包与两个默认入口
-- ✓ 对照图 1-3 说出三条目标边界
+- ✓ 对照图 1-3 说清哪些做、哪些明确不做
 - ✓ 用图 1-4 找到服务与示例二进制
 
 **本章总结**
@@ -333,15 +331,15 @@ Automanip 由上下两层组成。上层是 automanip/automanip 规划执行栈�
 
 ### 形式化 · 图 2-2 类型约定：直接使用 automsgs 与 automanip/proto
 
-![辅助工具：model/joint_state_utilities.hpp、motion/scene/collision_object_helpers.hpp、motion/kinem…](images/diag_amp_2_2.png)
+![类型不另造 POD：状态、轨迹、位姿、场景物体、路径约束直接复用 automsgs 与 automanip/proto。](images/diag_amp_2_2.png)
 
-**读图结论**：辅助工具：model/joint_state_utilities.hpp、motion/scene/collision_object_helpers.hpp、motion/kinem…
+**读图结论**：类型不另造 POD：状态、轨迹、位姿、场景物体、路径约束直接复用 automsgs 与 automanip/proto。
 
 *自制图：依据 docs/source/09_Control 与 automanip 源码整理*
 
-**图解读**：辅助工具：model/joint_state_utilities.hpp、motion/scene/collision_object_helpers.hpp、motion/kinematics/pose_interpolation.hpp。
-
 **图中要点**：
+
+- 辅助工具：model/joint_state_utilities.hpp、motion/scene/collision_object_helpers.hpp、motion/kinematics/pose_interpolation.hpp。
 
 | 概念 | 类型 |
 |---|---|
@@ -386,13 +384,13 @@ Automanip 由上下两层组成。上层是 automanip/automanip 规划执行栈�
 
 ### 形式化 · 图 2-5 目标经场景与规划器变成几何路径，六个适配器补时间律
 
-![下方两栏是规划器族与 bolza 的分工](images/fig_manip_pipeline.png)
+![规划器只给几何路径，六个适配器补时间律并校验；下方两栏是适配器六步与 bolza OCP 求解器的分工。](images/fig_manip_pipeline.png)
 
-**读图结论**：下方两栏是规划器族与 bolza 的分工
+**读图结论**：规划器只给几何路径，六个适配器补时间律并校验；下方两栏是适配器六步与 bolza OCP 求解器的分工。
 
 *图源：docs/source/09_Control/images/fig_manip_pipeline.png*
 
-上半条是 automanip 的主链路：动作请求经场景与模型进入四类规划器之一（pilz_ptp / lin / circ 求确定性，ompl 采样、chomp 与 stomp 优化），输出只是几何路径 $q(s)$；再经六个适配器补齐起点、加密采样、做时间参数化与双重校验，才变成带时间戳、可执行的关节轨迹。下半条是 bolza 的分工：它不产几何路径，而是在给定动力学 $x_{k+1}=f(x_k,u_k)$ 与代价 $l(x,u)$ 下求最优控制序列 $u_{0:N-1}$，典型用法是在线滚动 MPC。两条链路共用一个仓库但边界清晰：automanip 面向「已知几何、要可执行」，bolza 面向「已知动力学、要最优」。
+上半条是 automanip 的主链路：动作请求经场景与模型进入四类规划器之一（pilz_ptp / lin / circ 求确定性，ompl 采样、chomp 与 stomp 优化），输出只是几何路径 $q(s)$；再经六个适配器补齐起点、加密采样、做时间参数化与双重校验，才变成带时间戳、可执行的关节轨迹。下方两栏是分工说明：左栏列出适配器六步，右栏是 bolza OCP 求解器——它不产几何路径，而是在给定动力学 $x_{k+1}=f(x_k,u_k)$ 与代价 $l(x,u)$ 下求最优控制序列 $u_{0:N-1}$，典型用法是在线滚动 MPC。两条链路共用一个仓库但边界清晰：automanip 面向「已知几何、要可执行」，bolza 面向「已知动力学、要最优」。
 
 ### 例子 · 图 2-6 四类规划器
 
@@ -439,20 +437,18 @@ Automanip 由上下两层组成。上层是 automanip/automanip 规划执行栈�
 |---|---|---|---|
 | 1 | fix_start_state_bounds | 关节状态 + 关节边界 → 起点钉在边界内 | 起点超出关节限位时，路径第一点就在界外，validate_path 或控制器才拒绝 |
 | 2 | fix_start_state_path_constraints | 路径约束集合 + 起点 → 起点满足约束 | 起点本身在碰撞或允许区域外，直到校验才失败，前面的规划算力白花 |
-| 3 | dense_sample | 稀疏航点路径 → 等间距密采样 $q(s)$ | 后继需要 $\frac{\mathrm{d}q}{\mathrm{d}s}$ 与 $\frac{\mathrm{d}^2q}{\mathrm{d}s^2}$，稀疏段差值误差大，速度、加速度估计失真 |
+| 3 | dense_sample | 稀疏航点路径 → 等间距密采样 $q(s)$ | 后继需要 $\frac{\mathrm{d}q}{\mathrm{d}s}$ 与 $\frac{\mathrm{d}^2q}{\mathrm{d}s^2}$，稀疏段插值误差大，速度、加速度估计失真 |
 | 4 | time_parameterization | 几何路径 $q(s)$ → 带时间戳轨迹 $q(t)$ | 跳过它轨迹只有几何没有时间戳，/arm_controller/joint_trajectory 无法执行 |
 | 5 | validate_path | 时间参数化结果 → 合法性结论 | 不做则把非法轨迹交给 check_constraints 或执行端，报错更晚更难定位 |
 | 6 | check_constraints | 全部约束 → 通过 / 失败 | 最后一道闸；跳过则不可行轨迹直接下发，表现为执行抖动或驱动器报警 |
 
 ### 边界 · 图 2-9 时间参数化的数学原理
 
-![bolza 处理另一类问题——带动力学的最优控制：$\min \sum l(x_k,u_k) + l_f(x_N)$，s.t. $x_{k+1}=f(x_k,u_k)$，$c(x_k,u_k) \leq 0$](images/diag_amp_2_9.png)
+![规划器给出几何路径 $q(s)$，时间参数化求最快可行的 $s(t)$：链式法则把关节限位化成速度与加速度界。](images/diag_amp_2_9.png)
 
-**读图结论**：bolza 处理另一类问题——带动力学的最优控制：$\min \sum l(x_k,u_k) + l_f(x_N)$，s.t. $x_{k+1}=f(x_k,u_k)$，$c(x_k,u_k) \leq 0$
+**读图结论**：规划器给出几何路径 $q(s)$，时间参数化求最快可行的 $s(t)$：链式法则把关节限位化成速度与加速度界。
 
 *自制图：依据 docs/source/09_Control 与 automanip 源码整理*
-
-**图解读**：bolza 处理另一类问题——带动力学的最优控制：$\min \sum l(x_k,u_k) + l_f(x_N)$，s.t. $x_{k+1}=f(x_k,u_k)$，$c(x_k,u_k) \le 0$。
 
 **图中要点**：
 
@@ -493,7 +489,7 @@ Automanip 由上下两层组成。上层是 automanip/automanip 规划执行栈�
 | 约束 / 问题 | 设计响应 | 验证方式 |
 |---|---|---|
 | 轨迹满足速度与加速度限值 | 适配器链 + 时间参数化 s(t) | 图 2-10 约束界核对 |
-| 规划器可替换 | 四类规划器 + 统一流水线 | 图 2-4 / 2-6 对照 |
+| 规划器可替换 | 四类规划器 + 统一流水线 | 动图 2-4 / 图 2-6 对照 |
 
 **常见误解**
 
@@ -529,7 +525,7 @@ Automanip 由上下两层组成。上层是 automanip/automanip 规划执行栈�
 | 前置知识 | 第 2 章规划栈；最优控制与 OCP 基础（可先只看直觉图） |
 | 核心概念 | 求解器族 · 十个模块 · Problem 用法 · MPC 与 MRT · 与 OCS2 差异 |
 | 机制 | bolza 把 OCP 定义、求解器、MPC 与 MRT 拆成十个模块；求解器按状态与输入维度、约束类型选择。 |
-| 案例 | 图 3-2 给出四个示例的状态输入维度，图 3-3 给出十个模块，代码页给出最小用法；图 3-8 用 OCS2 官方动图作算法同源对照。 |
+| 案例 | 图 3-2 给出四个基准系统的状态输入维度，图 3-3 给出十个模块，代码页给出最小用法；图 3-8 用 OCS2 官方动图作算法同源对照。 |
 
 > 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 5/6：问题✓ 直觉○ 形式化✓ 例子✓ 边界✓ 验证✓ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
@@ -564,13 +560,15 @@ bolza 是纯 CMake 库，不依赖 autonomy / autocmake / autolink；命名空�
 
 ### 形式化 · 图 3-3 bolza 的十个模块
 
-![自动微分用 CppAD / Cg；URDF → 运动学 / 动力学 / 自碰撞用 Pinocchio、HPP-FCL（可选）。](images/diag_amp_3_3.png)
+![bolza 分六排十个模块：core/oc 定问题描述与接口，ddp/ipm/frank_wolfe 与 sqp/slp 提供求解器，mpc、感知、Pinocchio 与切换模型各自独立。](images/diag_amp_3_3.png)
 
-**读图结论**：自动微分用 CppAD / Cg；URDF → 运动学 / 动力学 / 自碰撞用 Pinocchio、HPP-FCL（可选）。
+**读图结论**：bolza 分六排十个模块：core/oc 定问题描述与接口，ddp/ipm/frank_wolfe 与 sqp/slp 提供求解器，mpc、感知、Pinocchio 与切换模型各自独立。
 
 *自制图：依据 docs/source/09_Control 与 automanip 源码整理*
 
 **图中要点**：
+
+- 自动微分用 CppAD / Cg；URDF → 运动学 / 动力学 / 自碰撞用 Pinocchio、HPP-FCL（可选）。
 
 | 模块 | 作用 |
 |---|---|
@@ -652,13 +650,13 @@ double_integrator / cartpole / quadrotor / ballbot 各用 {name}.hpp / {name}.cp
 
 ### 边界 · 图 3-7 七条优化路径：六条在用，一条无人调用
 
-![左表是路径与求解器的对应，右上是分散状态的成因](images/fig_solver_landscape.png)
+![七条优化路径各从不同上游移植：六条在用，autonomy/common/optimization 无人调用；automanip 对应 Bolza（HPIPM+CppAD）。](images/fig_solver_landscape.png)
 
-**读图结论**：左表是路径与求解器的对应，右上是分散状态的成因
+**读图结论**：七条优化路径各从不同上游移植：六条在用，autonomy/common/optimization 无人调用；automanip 对应 Bolza（HPIPM+CppAD）。
 
 *图源：docs/source/05_Framework/images/fig_solver_landscape.png*
 
-这一页解释 bolza 为什么必须自成一套：仓库里同时存在七套优化路径，它们是七份各自独立的实现，因为每个后端都从不同上游移植而来。bolza 属于其中一体，与 OCS2 的关系是「同源不同构」——算法同源（DDP、SQP、IPM 的二次子问题同样走 HPIPM/BLASFEO），但构建改为纯 CMake、通信与显示去掉 ROS/RViz、Python 绑定移除。看图时先确定「要改的这段属于哪条路径」，再找对应的库与头文件；把 bolza 的求解器和 automanip 的规划器混为一谈，是改错库的常见起点。
+这一页解释 bolza 为什么必须自成一套：仓库里同时存在七条优化路径，各从不同上游移植而来——六条在用，一条（autonomy/common/optimization）无人调用；automanip 对应 Bolza（HPIPM+CppAD）。bolza 与 OCS2 的关系是「同源不同构」——算法同源（DDP、SQP、IPM 的二次子问题同样走 HPIPM/BLASFEO），但构建改为纯 CMake、通信与显示去掉 ROS/RViz、Python 绑定移除。看图时先确定「要改的这段属于哪条路径」，再找对应的库与头文件；把 bolza 的求解器和 automanip 的规划器混为一谈，是改错库的常见起点。
 
 ### 验证 · 图 3-8 OCS2 官方动图（bolza 算法同源）
 
@@ -717,7 +715,7 @@ bolza 是可独立复用的最优控制子库；先看问题维度与约束，�
 | 前置知识 | 第 2–3 章规划栈与 bolza；Autolink 通道与 autoviz 基础 |
 | 核心概念 | 六个示例 · 命令行契约 · launch 启动 · autoviz 话题表 · 资源解析 |
 | 机制 | 示例把 OCP 状态、轨迹与目标通过 Autolink 通道发布，autoviz 按话题表订阅并渲染；资源路径由解析规则定位。 |
-| 案例 | 图 4-2 给出五个 demo 的命令行契约与求解器白名单，图 4-4 / 4-5 给出两组话题表，图 4-6 给出资源解析。 |
+| 案例 | 图 4-2 给出五个 OCP demo 的命令行契约与求解器白名单，图 4-4 / 4-5 给出两组话题表，图 4-6 给出资源解析。 |
 
 > 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 5/6：问题✓ 直觉✓ 形式化○ 例子✓ 边界✓ 验证✓ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
@@ -725,13 +723,11 @@ bolza 是可独立复用的最优控制子库；先看问题维度与约束，�
 
 ### 问题 · 图 4-1 六个示例
 
-![legged_robot 在找到 pinocchio 时编译，mobile_manipulator 还需要 hpp-fcl；perceptive_anymal 依赖 RaiSim 与…](images/diag_amp_4_1.png)
+![六个示例各对应一个 OCP；legged_robot 需要 pinocchio，mobile_manipulator 还需 hpp-fcl；perceptive_anymal 依赖 RaiSim 与地形，不在当前示例里。](images/diag_amp_4_1.png)
 
-**读图结论**：legged_robot 在找到 pinocchio 时编译，mobile_manipulator 还需要 hpp-fcl；perceptive_anymal 依赖 RaiSim 与…
+**读图结论**：六个示例各对应一个 OCP；legged_robot 需要 pinocchio，mobile_manipulator 还需 hpp-fcl；perceptive_anymal 依赖 RaiSim 与地形，不在当前示例里。
 
 *自制图：依据 docs/source/09_Control 与 automanip 源码整理*
-
-**图解读**：legged_robot 在找到 pinocchio 时编译，mobile_manipulator 还需要 hpp-fcl；perceptive_anymal 依赖 RaiSim 与地形，不在当前示例里。
 
 **图中要点**：
 
@@ -744,15 +740,13 @@ bolza 是可独立复用的最优控制子库；先看问题维度与约束，�
 | legged_robot_demo | ANYmal C，根连杆 base，十二条腿关节 | PoseStamped 的 xy 与偏航改躯干目标，高度不变 |
 | mobile_manipulator_demo | Franka / PR2 / Ridgeback+UR5 / Kinova / Mabi | Interact 拖动标记后右键 Send target pose 才发给 MPC |
 
-### 问题 · 图 4-2 深入：五个 demo 的命令行契约与求解器白名单
+### 问题 · 图 4-2 深入：五个 OCP demo 的命令行契约与求解器白名单
 
-![参数 1 是 MRT 步数（400 步 $\approx$ 6.7 s @ 60 Hz，0 = 持续运行），参数 2 是求解器名（仅 ballbot 与 legged 可传）](images/diag_amp_4_2.png)
+![参数 1 是 MRT 步数（MRT 400 Hz，400 步 ≈ 1 秒仿真；0 = 持续运行），参数 2 是求解器名（仅 ballbot 与 legged 可传）。](images/diag_amp_4_2.png)
 
-**读图结论**：参数 1 是 MRT 步数（400 步 $\approx$ 6.7 s @ 60 Hz，0 = 持续运行），参数 2 是求解器名（仅 ballbot 与 legged 可传）
+**读图结论**：参数 1 是 MRT 步数（MRT 400 Hz，400 步 ≈ 1 秒仿真；0 = 持续运行），参数 2 是求解器名（仅 ballbot 与 legged 可传）。
 
 *自制图：依据 docs/source/09_Control 与 automanip 源码整理*
-
-参数 1 是 MRT 步数（400 步 ≈ 6.7 s @ 60 Hz，0 = 持续运行），参数 2 是求解器名（仅 ballbot 与 legged 可传）
 
 **图解读**：每个 demo 的可执行文件 = 机器人 OCP 模型 + 求解器 + Autolink 可视化（demo_loop）。命令行契约统一：第一个参数是 MRT 步数，0 表示持续运行；第二个参数可选求解器名。白名单是硬编码的：ballbot_demo 接受 ddp 或 slp，legged_robot_demo 接受 ddp、sqp 或 ipm，其余三个固定走 GaussNewtonDDPMPC；传了白名单之外的名字不会静默回退，而是以退出码 2 失败。这体现了 bolza 的选型建议：默认 DDP，约束变硬（如四足的模式相关约束）才上 SQP 或 IPM，低维或需要对照时才用 SLP。运行前先确认已编译对应 target，并导出 PATH 与 LD_LIBRARY_PATH 指向 build/autonomy 的 bin 与 lib。
 
@@ -769,20 +763,22 @@ bolza 是可独立复用的最优控制子库；先看问题维度与约束，�
 ### 直觉 · 编译示例
 
 ~~~bash
-cmake --build build/autonomy -j"$(nproc)" --target \
-  cartpole_demo double_integrator_demo quadrotor_demo ballbot_demo \
+B=$PWD/build/autonomy
+cmake --build $B -j"$(nproc)" --target \
+  cartpole_demo double_integrator_demo \
+  quadrotor_demo ballbot_demo \
   legged_robot_demo mobile_manipulator_demo
 
-export PATH=$PWD/build/autonomy/bin:$PATH
-export LD_LIBRARY_PATH=$PWD/build/autonomy/lib:$LD_LIBRARY_PATH
+export PATH=$B/bin:$PATH
+export LD_LIBRARY_PATH=$B/lib:$LD_LIBRARY_PATH
 ~~~
 
 **要点**
 
-- libbolza 在 CppAD、OpenMP、Pinocchio、GLPK 等依赖齐备时编入
-- 示例依赖 bolza 目标；legged_robot_demo 还要 pinocchio，mobile_manipulator_demo 还要 hpp-fcl / coal
+- CppAD、OpenMP、Pinocchio、GLPK 齐备时编入 libbolza
+- 示例依赖 bolza；四足还需 pinocchio，机械臂还需 hpp-fcl / coal
 - 库本身不依赖 Boost（INFO / 日志 / 积分均为自研或 C++17）
-- CppAD 路径不对时加 -DAUTOMANIP_CPPAD_INCLUDE=<含 cppad/cg.hpp 的目录>
+- CppAD 路径不对时加：-DAUTOMANIP_CPPAD_INCLUDE=<含 cppad/cg.hpp 的目录>
 
 除移动机械臂外，任务文件和 URDF 在编译时写进二进制，运行时不用再传配置路径。
 
@@ -808,25 +804,28 @@ mobile_manipulator_demo kinova       # Kinova Jaco2，j2n6s300
 
 - 第一个参数是 MRT 步数；0 或省略表示一直跑
 - MRT 频率 400 Hz，400 步约 1 秒仿真
-- mobile_manipulator_demo 机型名与步数先后不限，省略机型时为 Franka
-- 机型别名：panda、ridgeback_ur5、j2n6、j2n6s300、j2n7s300、mabi_mobile
+- mobile_manipulator_demo 的机型与步数顺序不限，省略机型时为 Franka
+- 机型别名：panda, ridgeback_ur5, j2n6, j2n6s300, j2n7s300, mabi_mobile
 
 Cartpole、Quadrotor、Ballbot、四足和机械臂第一次求解会把动力学库生成到 /tmp/automanip/<name>；机械臂按机型分到 /tmp/automanip/mobile_manipulator/<robot>。
 
 ### 例子 · 用 launch 启动（一直跑，DDP）
 
 ~~~bash
-autolink launch start src/autonomy/automanip/examples/launch/cartpole.launch
-autolink launch start src/autonomy/automanip/examples/launch/double_integrator.launch
-autolink launch start src/autonomy/automanip/examples/launch/quadrotor.launch
-autolink launch start src/autonomy/automanip/examples/launch/ballbot.launch
-autolink launch start src/autonomy/automanip/examples/launch/legged_robot.launch
-autolink launch start src/autonomy/automanip/examples/launch/mobile_manipulator.launch
+R=$PWD/src/autonomy/automanip
+L=$R/examples/launch
+autolink launch start $L/cartpole.launch
+autolink launch start $L/double_integrator.launch
+autolink launch start $L/quadrotor.launch
+autolink launch start $L/ballbot.launch
+autolink launch start $L/legged_robot.launch
+autolink launch start $L/mobile_manipulator.launch
 
 # 规划栈进程
-export AUTOMANIP_PATH=$PWD/src/autonomy/automanip
-export LD_LIBRARY_PATH=$PWD/build/autonomy/lib:$LD_LIBRARY_PATH
-export PATH=$PWD/build/autonomy/bin:$PATH
+export AUTOMANIP_PATH=$R
+B=$PWD/build/autonomy
+export LD_LIBRARY_PATH=$B/lib:$LD_LIBRARY_PATH
+export PATH=$B/bin:$PATH
 automanip -n
 automanip
 ~~~
@@ -836,7 +835,7 @@ automanip
 - 安装后的 launch 在 share/automanip/launch/
 - launch 不带步数，进程一直跑，求解器用 DDP
 - 线程优先级设不成功时会打出 warning，求解仍继续
-- 规划配置：share/automanip/conf/manipulation.pb.txt（或 --conf）
+- 规划配置在 share/automanip/conf/（可用 --conf 指定其他文件）
 
 automanip.launch 的前提：AUTOMANIP_PATH、AUTOLINK_LAUNCH_PATH、AUTOLINK_DAG_PATH、AUTOLINK_LIB_PATH、LD_LIBRARY_PATH、PATH。
 
@@ -932,7 +931,7 @@ automanip.launch 的前提：AUTOMANIP_PATH、AUTOLINK_LAUNCH_PATH、AUTOLINK_DA
 
 **本章总结**
 
-示例是规划栈的最小可视闭环：先编译、再起 autoviz、最后跑 demo；看不到模型先查 URDF 路径。
+示例是规划栈的最小可视闭环：编译先行，autoviz 与 demo 谁先起都可以；看不到模型先查 URDF 路径。
 
 **遗留问题与待确认**
 
@@ -993,9 +992,9 @@ automanip.launch 的前提：AUTOMANIP_PATH、AUTOLINK_LAUNCH_PATH、AUTOLINK_DA
 
 ### 例子 · 图 5-3 取消协议与 Servo
 
-![真机使用前须验证驱动侧看门狗、取消响应和独立急停。](images/diag_amp_5_3.png)
+![取消协议只发 Bool 且无停止确认，不能据此判定物理停机；Servo 在命令间隔 100 ms、反馈超过 250 ms 或轨迹执行时停止发布运动指令。](images/diag_amp_5_3.png)
 
-**读图结论**：真机使用前须验证驱动侧看门狗、取消响应和独立急停。
+**读图结论**：取消协议只发 Bool 且无停止确认，不能据此判定物理停机；Servo 在命令间隔 100 ms、反馈超过 250 ms 或轨迹执行时停止发布运动指令。
 
 *自制图：依据 docs/source/09_Control 与 automanip 源码整理*
 
@@ -1010,13 +1009,17 @@ automanip.launch 的前提：AUTOMANIP_PATH、AUTOLINK_LAUNCH_PATH、AUTOLINK_DA
 ### 验证 · 回归验证
 
 ~~~bash
-ctest --test-dir <build-dir> --output-on-failure \
-  -R 'automanip[.](trajectory_execution_manager|damped_least_squares|servo_watchdog|servo)_test'
+A=trajectory_execution_manager
+B=damped_least_squares
+S='servo_watchdog|servo'
+PAT="automanip[.]($A|$B|$S)_test"
+ctest --test-dir <build-dir> -R "$PAT" \
+  --output-on-failure
 ~~~
 
 **要点**
 
-- 启用 AUTOMANIP_BUILD_TEST、BUILD_TESTING 和规划依赖后运行
+- 启用 AUTOMANIP_BUILD_TEST 和 BUILD_TESTING，以及规划依赖后运行
 - 覆盖执行反馈、SVD 求解、Servo 指令断流和基本运动行为
 - 与 MoveIt 2 的规划质量差异尚需在相同模型、场景、限制和时限下测量
 - 当前没有可复现的整体对齐百分比
@@ -1053,32 +1056,32 @@ ctest --test-dir <build-dir> --output-on-failure \
 
 - 真机驱动侧看门狗与急停响应时间需按具体硬件实测，待确认
 
-**下一章**：[第 6 章 先编译、再起 autoviz、最后跑 demo 的顺序为什么不能反？](#第-6-章-先编译再起-autoviz最后跑-demo-的顺序为什么不能反)
+**下一章**：[第 6 章 编译之后，autoviz 与 demo 谁先起？看不到模型先查哪里？](#第-6-章-编译之后autoviz-与-demo-谁先起看不到模型先查哪里)
 
 ---
 
-## 第 6 章 先编译、再起 autoviz、最后跑 demo 的顺序为什么不能反？
+## 第 6 章 编译之后，autoviz 与 demo 谁先起？看不到模型先查哪里？
 
-*规划栈参数表、失败模式与三步启动顺序*
+*规划栈参数表、失败模式与启动顺序：编译先行，显示与示例可互换*
 
 | 章节要素 | 内容 |
 |---|---|
-| 本章问题 | 先编译、再起 autoviz、最后跑 demo 的顺序为什么不能反？ |
-| 学习目标 | 01. 按三步顺序启动示例<br>02. 查参数表定位规划栈配置<br>03. 按失败模式表处理常见问题 |
+| 本章问题 | 编译之后，autoviz 与 demo 谁先起？看不到模型先查哪里？ |
+| 学习目标 | 01. 按编译先行、显示与示例可互换启动<br>02. 查参数表定位规划栈配置<br>03. 按失败模式表处理常见问题 |
 | 前置知识 | 第 4–5 章示例与约定；能运行 CMake 与 autoviz |
 | 核心概念 | 规划栈参数 · 失败模式 · 启动顺序 · URDF 路径 · 求解器白名单 |
-| 机制 | 先编译示例，再起 autoviz，最后跑对应 demo；三步齐了还看不到模型，先查 URDF 路径而不是渲染。 |
+| 机制 | 编译必须先完成；autoviz 与 demo 谁先起都可以，描述会周期性重发。仍看不到模型时，先查 URDF 路径而不是渲染。 |
 | 案例 | 图 6-1 列出规划栈参数，图 6-2 把失败模式映射到原因与处理动作。 |
 
 > 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 2/6：问题✓ 直觉○ 形式化○ 例子○ 边界✓ 验证○ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
-先编译示例，再起 autoviz，最后跑对应 demo；三步齐了还看不到模型，先查 URDF 路径而不是查渲染。
+编译必须先完成；autoviz 与 demo 谁先起都可以，描述会周期性重发。仍看不到模型时，先查 URDF 路径而不是查渲染。
 
 ### 问题 · 图 6-1 规划栈参数
 
-![goal_orientation_tolerance 与规划器不匹配时，末端姿态总是差一点。](images/diag_amp_6_1.png)
+![默认值决定规划与执行边界：planner_id=pilz_ptp、collision_detector=fcl、execution_timeout_seconds=30。](images/diag_amp_6_1.png)
 
-**读图结论**：goal_orientation_tolerance 与规划器不匹配时，末端姿态总是差一点。
+**读图结论**：默认值决定规划与执行边界：planner_id=pilz_ptp、collision_detector=fcl、execution_timeout_seconds=30。
 
 *自制图：依据 docs/source/09_Control 与 automanip 源码整理*
 
@@ -1091,14 +1094,14 @@ ctest --test-dir <build-dir> --output-on-failure \
 | goal_joint_tolerance | 0.01 rad | 关节目标容差 | 过松时到位姿态偏 |
 | goal_position_tolerance | 0.001 m | 末端位置容差 | 过松时抓取点偏移 |
 | max_velocity / max_acceleration | 1.0 / 2.0 | 关节速度与加速度上限 | 超过驱动器能力时轨迹不可执行 |
-| collision_detector | aabb | 碰撞检测后端 | 换后端未编译时启动报错 |
+| collision_detector | fcl | 碰撞检测后端 | 未编译时回退 aabb |
 | execution_timeout_seconds | 30 | 执行超时 | 过短时长轨迹被判失败 |
 
 ### 边界 · 图 6-2 失败模式
 
-![三步齐了还看不到模型，先查 URDF 路径而不是查渲染。](images/diag_amp_6_2.png)
+![编译必须先完成，autoviz 与 demo 谁先起都可以；看不到模型先查 URDF 路径而不是渲染。](images/diag_amp_6_2.png)
 
-**读图结论**：三步齐了还看不到模型，先查 URDF 路径而不是查渲染。
+**读图结论**：编译必须先完成，autoviz 与 demo 谁先起都可以；看不到模型先查 URDF 路径而不是渲染。
 
 *自制图：依据 docs/source/09_Control 与 automanip 源码整理*
 
@@ -1121,7 +1124,7 @@ ctest --test-dir <build-dir> --output-on-failure \
 
 | 约束 / 问题 | 设计响应 | 验证方式 |
 |---|---|---|
-| 示例按序启动 | 编译 → autoviz → demo 三步顺序 | 按代码页命令复现 |
+| 示例可启动可显示 | 编译先行 + autoviz 与 demo 可互换 | 按图 4-3 与代码页复现 |
 | 故障可定位 | 参数表 + 失败模式表 | 图 6-1 / 6-2 逐项检查 |
 
 **常见误解**
@@ -1131,13 +1134,13 @@ ctest --test-dir <build-dir> --output-on-failure \
 
 **验证判据**
 
-- ✓ 复现三步启动顺序
+- ✓ 复现编译先行、显示与示例互换的启动
 - ✓ 按图 6-1 核对一个参数
 - ✓ 按图 6-2 处理一个失败模式
 
 **本章总结**
 
-排障顺序由依赖决定：先让示例可执行，再让显示就绪，最后让 demo 出轨迹；资源问题先查路径。
+排障顺序由依赖决定：编译必须先完成，autoviz 与 demo 互不依赖；资源问题先查路径。
 
 **遗留问题与待确认**
 
