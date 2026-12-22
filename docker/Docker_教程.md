@@ -1,0 +1,856 @@
+# Autonomy Docker 教程
+
+> 三平台 × 四 profile · 镜像构建 · 容器运行 · 路径与 IPC · 排障
+
+| 项目 | 说明 |
+|---|---|
+| 适用仓库 | autonomy/docker |
+| 参考文档 | docs/source/02_Installation/05_docker.md、04_Running/05_docker_runtime.md、18_Tools/07_docker_scripts.md、19_FAQs/05_docker.md |
+| 前置知识 | Docker 基础命令、Linux 权限与共享内存概念 |
+| 建议学时 | 1.5 小时 |
+
+## 导读
+
+把 Docker 方案当成两个必须分清的边界：镜像决定工具链与依赖，挂载与网络决定容器看得见什么、连得上什么。教程先给出平台 × profile 矩阵帮你选组合，再走构建 → 启动 → 容器内自检 → 端口验证；路径对照与端口监听是「改了没生效」「连不上」的固定答案。 本册为图解版：目录后的八张图先回答六个问题（是什么 / 解决什么问题 / 有什么好处 / 给谁用 / 怎么用 / 和谁配合）并给出使用者导航；正文每一节都是「一张图 + 一句结论」，详细解读与源码落点写在图下正文与讲稿备注里，只有命令与代码保留文字页。
+
+## 目录
+
+1. [第 1 章 认识 Docker 方案](#第-1-章-认识-docker-方案)
+2. [第 2 章 平台与 profile](#第-2-章-平台与-profile)
+3. [第 3 章 镜像变体与构建](#第-3-章-镜像变体与构建)
+4. [第 4 章 运行容器](#第-4-章-运行容器)
+5. [第 5 章 容器内运行与路径](#第-5-章-容器内运行与路径)
+6. [第 6 章 排障与 FAQ](#第-6-章-排障与-faq)
+
+### 图 0-1 · 六个问题一张图：是什么、解决什么问题、有什么好处、给谁用、怎么用、和谁配合
+
+![六个问题一张图：是什么、解决什么问题、有什么好处、给谁用、怎么用、和谁配合](images/diag_dkr_sixq.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+导读图。左列：是什么——Autonomy 的容器运行环境：platforms.yaml 选镜像，run_autonomy.py 起容器；解决什么问题——环境一致：镜像装依赖，宿主只给源码与运行时参数；有什么好处——3 平台 × 4 profile、3 个镜像变体、7 条挂载、端口两条件。右列：给谁用——起开发容器、换平台 / profile、改代码没生效、端口连不上；怎么用——run_autonomy.py 起容器 → 四步自检 → grpcurl 验端口；和谁配合——autolink 通道与 launch、autonomy 产物、autoviz 显示、设备与数据集挂载。右侧标出展开章节；先看总图，再按章深入。
+
+### 图 0-2 · 是什么：Autonomy 的容器运行环境
+
+![是什么：Autonomy 的容器运行环境](images/diag_dkr_what.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+链路：platforms.yaml（platforms 选镜像 profiles 选场景） → 镜像构建（三个变体 固定标签） → run_autonomy.py（七条挂载 IPC 与端口） → 容器内（构建产物 /workspace/autonomy） → 运行（autolink launch gRPC 5005）。五条特征：3 平台——x86_64 / x86_64+nvidia / aarch64；4 profile——base / dev / runtime / … 按场景选；3 个镜像变体——base 镜像、关键点、标签；7 条挂载——读写语义与越界后果明确；端口可达——两个条件：--publish 且 grpc.host 非回环。关键数字：3 个平台——x86_64 · x86_64+nvidia · aarch64；4 个 profile——platforms.yaml 的 profiles 表；7 条挂载——run_autonomy.py 实际拼入。边界：镜像决定工具链与依赖；挂载与网络决定容器看得见什么、连得上什么。
+
+### 图 0-3 · 解决什么问题：六个现场，每个坑对应一条机制
+
+![解决什么问题：六个现场，每个坑对应一条机制](images/diag_dkr_pain.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+六组对应：每台机器环境不一致 —— 镜像里装好依赖，宿主只提供源码，得到「环境一致，换机不改流程」；改了代码容器里没生效 —— 7 条挂载：宿主仓库挂到 /workspace/autonomy，得到「对照宿主 ↔ 容器路径」；大点云通道崩 —— /dev/shm 默认 64 MB，挂 8 GB 共享内存，得到「共享内存够用」；信号量互相污染 —— --ipc=private 独立命名空间，得到「与其它容器隔离」；端口连不上 —— --publish 映射 + grpc.host 非 127.0.0.1，得到「grpcurl 验证」；产物归 root 无法编辑 —— --as-host-user 以宿主 uid:gid 进入，得到「产物属主正确」。共同机制：镜像管依赖、挂载管可见性、端口管可达性；三者分清，问题就有固定答案。
+
+### 图 0-4 · 有什么好处：六条收益与代价
+
+![有什么好处：六条收益与代价](images/diag_dkr_benefit.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+六条收益：3 平台——x86_64 / x86_64+nvidia / aarch64；4 profile——base / dev / runtime / … 按场景选；3 个镜像变体——base 镜像、关键点、标签；7 条挂载——读写语义与越界后果明确；端口可达——两个条件：--publish 且 grpc.host 非回环；四步自检——进容器即可验证环境。代价：镜像标签固定，同名会被覆盖；改依赖或 CMake 才需要重建镜像。
+
+### 图 0-5 · 给谁用：六类角色，各看各的一张图
+
+![给谁用：六类角色，各看各的一张图](images/diag_dkr_who.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+六类角色与第一站：起一个能开发的容器（run_autonomy.py + 四步自检，第 1、3 章）；换平台或 profile（platforms.yaml 选 platform + profile，第 2 章）；改代码没生效（对照宿主 ↔ 容器路径，第 5 章）；端口连不上（--publish 且 grpc.host 非回环，第 4 章）；重建镜像（改依赖或 CMake 才重建，第 3 章）；排障（路径 → IPC → 库 三段查，第 6 章）。判断自己属于哪类：看你现在手头是「起容器」「换平台」「改代码没生效」还是「端口连不上」。
+
+### 图 0-6 · 怎么用：四件事，四条路径
+
+![怎么用：四件事，四条路径](images/diag_dkr_how.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+四条路径（入口 → 通过判据）：1 起容器——run_autonomy.py 选 platform + profile，入口 python3 docker/run_autonomy.py ...，通过判据「进容器四步自检通过」；2 换平台 / profile——platforms.yaml 选组合，入口 platforms.yaml: platform + profile，通过判据「镜像与端口都对」；3 改代码没生效——对照宿主 ↔ 容器路径，入口 对照宿主路径与 /workspace/autonomy，通过判据「用容器内路径」；4 端口连不上——两个条件都满足，入口 --publish 5005:5005 / grpc.host 非 127.0.0.1，通过判据「grpcurl localhost:5005 list」。所有路径的前提：先在宿主仓库根目录，确认 docker 可用。
+
+### 图 0-7 · 和谁配合：上下游都是标准接口
+
+![和谁配合：上下游都是标准接口](images/diag_dkr_integ.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+配合关系：autolink 给它「容器内 launch 与通道」，收它「宿主端口映射」；autonomy 给它「源码挂载与构建产物」，收它「构建与运行」；autoviz 给它「显示服务套接字挂载」，收它「3D 视口出图」；autodriver 给它「设备与 udev 挂载」，收它「硬件访问」；datasets 给它「只读 /data 数据集」，收它「数据读取」。要点：改了没生效先查挂载路径，连不上先查 --publish 与 grpc.host。
+
+### 图 0-8 · 使用者导航：按你要做的事找章节
+
+![使用者导航：按你要做的事找章节](images/diag_dkr_nav.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+按任务跳章：任务 → 章节 → 第一条命令或入口 → 通过判据。起一个能开发的容器 → 第 1、3 章 → python3 docker/run_autonomy.py ... → 进容器四步自检通过；换平台或 profile → 第 2 章 → platforms.yaml 选 platform + profile → 镜像与端口都对；容器里改代码没生效 → 第 5 章 → 对照宿主 ↔ 容器路径 → 用容器内路径；端口连不上 → 第 4 章 → --publish 且 grpc.host 非回环 → grpcurl localhost:5005 list；什么时候要重建镜像 → 第 3 章 → 改依赖或 CMake 才重建 → 标签固定不变。第一次用按从上往下走（第 1、3 章起一个能开发的容器）；已经在用，直接按任务跳章。
+
+---
+
+## 第 1 章 认识 Docker 方案
+
+*容器解决环境一致：镜像里装好依赖，宿主机只提供源码与运行时参数*
+
+docker/ 下有一套构建脚本和一份 docker/config/platforms.yaml——后者是唯一的配置来源，平台决定用哪个镜像，profile 决定跑什么场景。
+
+### 图 1-1 · 解决什么问题
+
+![解决什么问题](images/diag_dkr_1_1.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：同一套代码要在三种环境里跑，差别集中在 base 镜像、GPU 直通与端口暴露上。
+
+**图中要点**：
+
+| 环境 | 特点 | 差异点 |
+|---|---|---|
+| amd64 开发机 | 日常开发、CI | 桌面依赖、交叉工具链 |
+| GPU 仿真机 | Isaac Sim 仿真 | GPU 直通、WebRTC 串流端口 |
+| aarch64 板卡 | 板端部署 | base 镜像、国内软件源、无桌面 |
+
+### 图 1-2 · 平台 × profile 组合矩阵
+
+![平台 × profile 组合矩阵](images/diag_dkr_1_2.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：平台决定镜像与架构，profile 决定端口、环境变量、入口点与容器名。
+
+**图中要点**：
+
+| 场景 | 平台 | profile |
+|---|---|---|
+| 日常开发、CI | x86_64 | 无（默认） |
+| Isaac Sim 仿真 + WebRTC 串流 | nvidia | webrtc 或 navrl |
+| 保留 Isaac 自带入口点 | nvidia | isaac-kit |
+| 在 x86 镜像里交叉编 aarch64 | nvidia | cross |
+| 板卡同架构原生调试 | aarch64 | 无 |
+
+### 图 1-3 · 平台与 profile：platforms 与 profiles 是两张表，profile 可 use 继承再覆盖
+
+![平台与 profile：platforms 与 profiles 是两张表，profile 可 use 继承再覆盖](images/fig_docker_matrix.png)
+
+*图源：docs/source/02_Installation/images/fig_docker_matrix.png*
+
+docker/platforms.yaml 把「平台」与「profile」拆成两张表：平台决定镜像名、架构与基础镜像，profile 只写与默认不同的项——端口、环境变量、入口点与容器名。截图里可见的 profile 有 webrtc（端口 49100/udp 与 49100/tcp，LIVESTREAM=2、LIVESTREAM_PORT=49100、OMNI_KIT_ACCEPT_EULA=YES）与 navrl（用 use: webrtc 继承全部内容再改容器名 SpaceHero-navrl），这就是新增场景时优先用 use 的复用机制。矩阵的读法是先选平台（x86_64 / nvidia / aarch64），再在需要串流、交叉编译或保留 Isaac 入口点时叠加 profile；不叠加就是默认容器。
+
+### 图 1-4 · 容器的六条边界
+
+![容器的六条边界](images/diag_dkr_1_4.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：这六条任一不对，容器里的程序都表现为「能起来但没数据」或「改了没生效」。
+
+**图中要点**：
+
+- **挂载 -v**：文件从哪来：宿主仓库挂到 /workspace/autonomy，不挂载编的是镜像内旧代码。
+- **共享内存**：内核资源给多少：/dev/shm 默认 64 MB，大点云通道需要 8 GB。
+- **IPC 命名空间**：--ipc=private 独立命名空间，避免与其它容器信号量互相污染。
+- **端口与监听**：外面能不能连进来：--publish 映射端口，容器内 grpc.host 不能是 127.0.0.1。
+- **工作目录 -w**：相对路径相对谁：固定 /workspace/autonomy，设错找不到 conf 与 data。
+- **用户与属主**：--as-host-user 以宿主 uid:gid 进入，否则产物归 root 无法直接编辑。
+
+### 图 1-5 · 容器的四条边界与对应参数，越界时的症状写在右侧
+
+![容器的四条边界与对应参数，越界时的症状写在右侧](images/fig_runtime_bounds.png)
+
+*图源：docs/source/04_Running/images/fig_runtime_bounds.png*
+
+官方配图按自检顺序列出四条边界，每条对应一组 docker 参数与固定症状：共享内存对应 --shm-size 与 --ipc，/dev/shm 默认只有 64 MB，大点云通道分配失败时小消息却正常；产物路径对应 build/release/bin，路径不对表现为 autolink 命令不存在；launch 路径对应 AUTOLINK_LAUNCH_PATH，未设置时表现为 launch file not found；端口与监听对应 --publish 与容器内 grpc.host，只做端口映射不改监听地址依然连不上。症状一列即排障入口：先定位落在哪条边界，再改对应参数。
+
+### docker/ 目录结构
+
+```text
+docker/
+├── build_docker_x86_64.py     # x86_64 / nvidia 变体构建
+├── build_docker_aarch64.py    # aarch64 变体构建（-f 必填）
+├── run_autonomy.py            # 运行容器（平台/profile/挂载/端口）
+├── config/
+│   └── platforms.yaml         # 唯一配置来源：platforms + profiles
+├── dockerfile/
+│   ├── autonomy.x86_64.dockerfile
+│   ├── autonomy.x86_64.nvidia.dockerfile
+│   └── autonomy.aarch64.dockerfile
+├── cross/  install/  scripts/
+```
+
+**要点**
+
+- platforms.yaml 是唯一配置来源
+- 两个构建脚本分别固定标签，不读命令行
+- run_autonomy.py 把选平台/建容器/挂目录收在一处
+- 容器内不需要宿主机依赖，宿主只需 Docker（与 NVIDIA 驱动）
+
+第一次使用先跑 python3 docker/run_autonomy.py --list-configs 确认平台与 profile 名。
+
+### 图 1-6 · 用脚本还是手写 docker run
+
+![用脚本还是手写 docker run](images/diag_dkr_1_6.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：手写命令用于逐项验证参数，日常开发优先用脚本。
+
+**图中要点**：
+
+| 场景 | 方式 | 理由 |
+|---|---|---|
+| 日常开发 | docker/run_autonomy.py | 平台与 profile 已固化，/dev/shm 与 IPC 默认对 |
+| 一次性排查 | 手写 docker run | 参数可控，便于逐项验证 |
+| CI | 脚本 + --as-host-user | 产物属主可控 |
+| 多容器共存 | 必须 --ipc=private | 否则信号量串扰 |
+
+### 图 1-7 · Docker 方案的五步总流程
+
+![Docker 方案的五步总流程](images/diag_docker_flow.png)
+
+*自制图：依据 docs/source/02_Installation/05_docker.md 与 docker/ 脚本整理*
+
+Docker 方案按五步走。① 选平台与 profile：platforms.yaml 是唯一配置来源，platforms 表列出 x86_64 / nvidia / aarch64，profile 表列出 webrtc / navrl / isaac-kit / cross（可缺省，缺省即默认），profile 只写与默认不同的项，navrl 用 use: webrtc 继承后改名 SpaceHero-navrl。② 构建镜像：build_docker_x86_64.py 与 build_docker_aarch64.py 使用固定标签、不读命令行；三个变体分别是 x86_64（osrf/ros:humble-desktop，附带 aarch64 交叉编译器）、x86_64.nvidia（Isaac Lab 2.2.0）与 aarch64（ros:humble-ros-base，BASE_IMAGE 可覆盖）。③ 启动容器：run_autonomy.py 或手写 docker run，缺省 --net=host、--privileged、--shm-size=8g、--ipc=private 与七条挂载，工作目录固定 /workspace/autonomy。④ 容器内四步自检：df -h /dev/shm 看共享内存、ls build/release/bin 看产物、echo $AUTOLINK_LAUNCH_PATH 看 launch 路径、autolink node list 看进程。⑤ 启动全栈与端口：autolink launch start；host 网络下直接占用 8765 / 8766 / 5173，WebRTC profile 用 49100/udp 与 49100/tcp，5005 需要 --publish 5005:5005 且把 grpc.host 改成非回环地址——可达 = 端口映射 且 监听地址不是回环。记住一条：容器内改源码不需要重建镜像（挂载生效），改依赖或 CMake 配置才要重建镜像。
+
+---
+
+## 第 2 章 平台与 profile
+
+*platforms.yaml：platforms 选镜像，profiles 选场景*
+
+用法：python3 run_autonomy.py --list-configs；python3 run_autonomy.py --platform nvidia --profile webrtc。
+
+### 图 2-1 · 三个平台
+
+![三个平台](images/diag_dkr_2_1.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：平台决定用哪个镜像；与宿主架构不符时镜像无法运行。
+
+**图中要点**：
+
+| 平台 | image | 附加项 |
+|---|---|---|
+| x86_64 | autonomy.platform.x86_64 | 无 |
+| nvidia | autonomy.platform.x86_64.nvidia | gpu: true、isaac: true |
+| aarch64 | autonomy.platform.aarch64 | arch: arm64 |
+
+### 图 2-2 · 四个 profile
+
+![四个 profile](images/diag_dkr_2_2.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：新增场景时优先用 use，避免复制端口与环境变量。
+
+**图中要点**：
+
+| profile | 内容 |
+|---|---|
+| webrtc | 端口 49100/udp 与 49100/tcp；LIVESTREAM=2、LIVESTREAM_PORT=49100、OMNI_KIT_ACCEPT_EULA=YES |
+| navrl | use: webrtc，容器名 SpaceHero-navrl |
+| isaac-kit | keep_entrypoint: true，保留 Isaac 镜像自带入口点 |
+| cross | 容器名 SpaceHero-cross；CMAKE_TOOLCHAIN_FILE=/opt/cross/toolchain.cmake、SYSROOT_DIR=/sysroot、AUTONOMY_CROSS=1 |
+
+### platforms.yaml：platforms 表
+
+```yaml
+platforms:
+  x86_64:
+    image: autonomy.platform.x86_64
+  nvidia:
+    image: autonomy.platform.x86_64.nvidia
+    gpu: true
+    isaac: true
+  aarch64:
+    image: autonomy.platform.aarch64
+    arch: arm64
+```
+
+**要点**
+
+- platforms 表决定镜像与架构
+- x86_64：开发与 CI 默认镜像
+- nvidia：gpu: true、isaac: true
+- aarch64：arch: arm64
+- 拉取不到镜像时设 AUTONOMY_DOCKER_BASE
+
+platforms 表与 profiles 表是两份配置；平台名与镜像标签一一对应，标签由构建脚本写死。
+
+### platforms.yaml：profiles 表
+
+```yaml
+profiles:
+  webrtc:
+    ports: [49100:49100/udp, 49100:49100/tcp]
+    env:
+      LIVESTREAM: "2"
+      LIVESTREAM_PORT: "49100"
+      OMNI_KIT_ACCEPT_EULA: "YES"
+  navrl:
+    use: webrtc
+    name: SpaceHero-navrl
+  isaac-kit:
+    keep_entrypoint: true
+  cross:
+    name: SpaceHero-cross
+    env: {CMAKE_TOOLCHAIN_FILE: /opt/cross/toolchain.cmake,
+          SYSROOT_DIR: /sysroot, AUTONOMY_CROSS: "1"}
+```
+
+**要点**
+
+- profile 只写与默认不同的项：ports / env / name / use / keep_entrypoint
+- navrl 用 use: webrtc 继承全部内容再改名
+- cross 给 nvidia 镜像加 aarch64-linux-gnu 工具链与 sysroot
+- --list-configs 只读列出平台与 profile 后退出
+
+新增场景时优先用 use 继承，避免复制端口与环境变量。
+
+### 常用组合命令
+
+```bash
+# 列出平台与 profile
+python3 docker/run_autonomy.py --list-configs
+
+# 日常开发（x86_64，默认 profile）
+python3 docker/run_autonomy.py --platform x86_64 --as-host-user
+
+# Isaac Sim + WebRTC 串流
+python3 docker/run_autonomy.py --platform nvidia --profile webrtc
+
+# navrl（继承 webrtc，容器名 SpaceHero-navrl）
+python3 docker/run_autonomy.py -p x86_64 -n yes --profile navrl
+
+# nvidia 镜像 + host sysroot 交叉编 aarch64
+SYSROOT_DIR=<rootfs> python3 docker/run_autonomy.py --platform nvidia --profile cross --build
+```
+
+**要点**
+
+- -p 覆盖平台，-n auto|yes|no 控制 GPU 直通
+- --build 进容器后跑 cmake --preset jdr-board 并编译
+- cross 需要 SYSROOT_DIR 指向 rootfs
+- 写错 profile 名字时找不到对应配置
+
+--platform 默认按 profile 推断；--nvidia 默认 auto。
+
+---
+
+## 第 3 章 镜像变体与构建
+
+*三个变体、两个构建脚本、固定标签*
+
+docker/ 目录提供三个镜像变体与两个构建脚本，覆盖 x86 开发机、带 GPU 的 Isaac 场景、以及 ARM 板端。
+
+### 图 3-1 · 三个镜像变体
+
+![三个镜像变体](images/diag_dkr_3_1.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：x86 镜像同时充当交叉编译环境；aarch64 变体用 ros:humble-ros-base 因为官方 ros:* 发布了 arm64 标签。
+
+**图中要点**：
+
+| 变体 | base 镜像 | 关键点 | 标签 |
+|---|---|---|---|
+| x86_64 | osrf/ros:humble-desktop | 仅 amd64；附带 aarch64 与 armhf 交叉编译器 | autonomy.platform.x86_64 |
+| x86_64.nvidia | nvcr.io/nvidia/isaac-lab:2.2.0 | Isaac Sim 运行环境 | autonomy.platform.x86_64.nvidia |
+| aarch64 | ros:humble-ros-base（BASE_IMAGE 可覆盖） | 官方 ros: 有 arm64 标签；国内镜像源 | autonomy.platform.aarch64 |
+
+### 图 3-2 · aarch64 构建参数
+
+![aarch64 构建参数](images/diag_dkr_3_2.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：默认用国内源是对抗不稳定网络的常规配置。
+
+**图中要点**：
+
+| 参数 | 默认 | 作用 | 调错的后果 |
+|---|---|---|---|
+| BASE_IMAGE | ros:humble-ros-base | 换 base 不用改 Dockerfile | 私有仓库未登录时拉取失败；环境变量 AUTONOMY_DOCKER_BASE 可覆盖 |
+| UBUNTU_PORTS_MIRROR | 清华 ubuntu-ports | arm 端软件源 | 换到不可达源时 apt 卡住 |
+| ROS2_MIRROR | 清华 ros2/ubuntu | ROS 2 软件源 | 同上 |
+
+### 图 3-3 · 标签如何拼出
+
+![标签如何拼出](images/diag_dkr_3_3.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：改了依赖脚本后应加 -c，否则缓存会让镜像与脚本不一致。
+
+**图中要点**：
+
+- x86 不带 -n：autonomy.platform.x86_64。
+- x86 带 -n：autonomy.platform.x86_64.nvidia。
+- aarch64 脚本：autonomy.platform.aarch64。
+- 固定标签：两个构建脚本各自固定标签，不读命令行；同名镜像会被覆盖。
+- 保留多版本：构建后用 docker tag 自己加版本后缀，脚本不管这件事。
+
+### 图 3-4 · 两个构建脚本的参数
+
+![两个构建脚本的参数](images/diag_dkr_3_4.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：两个脚本的参数差别只有 -f 是否必填这一处，容易踩坑。
+
+**图中要点**：
+
+| 脚本 | 参数 | 说明 |
+|---|---|---|
+| build_docker_x86_64.py | -c / --clean | 加 --no-cache 从零重建 |
+| build_docker_x86_64.py | -f / --dockerfile | 指定 Dockerfile，可选 |
+| build_docker_x86_64.py | -n / --nvidia | 用 NVIDIA 变体与对应标签 |
+| build_docker_aarch64.py | -c / --clean | 同上 |
+| build_docker_aarch64.py | -f / --dockerfile | 必填，与 x86 脚本不同 |
+
+### 构建镜像
+
+```bash
+python3 docker/build_docker_x86_64.py            # 默认 amd64 开发镜像
+python3 docker/build_docker_x86_64.py -n         # 切到 Isaac 变体
+python3 docker/build_docker_x86_64.py -c         # 不用缓存，从零重建
+python3 docker/build_docker_aarch64.py -f docker/dockerfile/autonomy.aarch64.dockerfile
+
+# 判断镜像是否可用（不进容器）
+docker images | grep autonomy.platform
+docker run --rm autonomy.platform.x86_64 ls /opt 2>/dev/null | head
+```
+
+**要点**
+
+- 构建卡在 apt：aarch64 用 UBUNTU_PORTS_MIRROR 换源
+- -n 构建失败：缺 NVIDIA 驱动或 token，先装驱动并确认 nvcr.io 可访问
+- 只构建镜像不等于编译产物，--build 才在容器内编译
+- 改了依赖或 CMake 配置要重建镜像，它们不在挂载范围内
+
+容器里改源码不需要重建镜像（挂载生效），改依赖或 CMake 配置需要重建。
+
+### 图 3-5 · 构建失败模式
+
+![构建失败模式](images/diag_dkr_3_5.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：GPU 要在构建与运行两处都开，只开一端等于没有 GPU。
+
+**图中要点**：
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 构建卡在 apt | 软件源不可达 | aarch64 用 UBUNTU_PORTS_MIRROR 换源 |
+| -n 构建失败 | 缺 NVIDIA 驱动或 token | 先装驱动，再确认 nvcr.io 可访问 |
+| 容器内无 GPU | 运行时没加 --nvidia | 构建与运行两处都要开 |
+| 产物属主是 root | 没加 --as-host-user | 加上并重建容器 |
+| Isaac 起不来 | 入口点被覆盖 | 加 --keep-isaac-entrypoint 或用 isaac-kit |
+| aarch64 脚本报缺参数 | -f 是必填 | 显式给 Dockerfile 路径 |
+
+---
+
+## 第 4 章 运行容器
+
+*run_autonomy.py 参数 · 手写 docker run · 七条挂载*
+
+docker/run_autonomy.py 把「选平台 / 建容器 / 挂目录」三类参数收在一处。
+
+### 图 4-1 · run_autonomy.py 参数
+
+![run_autonomy.py 参数](images/diag_dkr_4_1.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：环境变量 AUTONOMY_RUN_AS_HOST_USER=1 等价于 --as-host-user。
+
+**图中要点**：
+
+| 参数 | 默认 | 作用 | 调错的后果 |
+|---|---|---|---|
+| --profile | default | 场景：webrtc / navrl / isaac-kit / cross | 写错名字时找不到对应配置 |
+| --list-configs | flag | 列出 platforms.yaml 的平台与 profile 后退出 | 无副作用 |
+| -p / --platform | 按 profile 推断 | 覆盖平台（x86_64 / nvidia / aarch64 / rockship） | 与宿主架构不符时镜像无法运行 |
+| --build | flag | 进容器后跑 cmake --preset jdr-board 并编译 | 只构建镜像不等于编译产物 |
+| -n / --nvidia | auto | 是否直通 GPU（auto / yes / no） | 强制 yes 但没装驱动时启动失败 |
+| --force-recreate | flag | 强制重建容器（cgroup 卡住时退到 -2 后缀） | 会丢掉容器内的临时改动 |
+| --as-host-user | flag | 以宿主 uid:gid 进入 | 构建步骤可能需要额外权限处理 |
+| --keep-isaac-entrypoint | flag | 保留 Isaac 镜像入口点 | 只对 NVIDIA 衍生镜像有效 |
+| --datasets / --data-volume | 空 | 只读挂载到 /data / 额外数据卷 | 路径不存在时容器里是空目录 |
+| -P / --publish | 含 8765/8766/5173 | 端口映射 | --network=host 时 docker 忽略它 |
+| --network | host | 网络模式 | 要端口映射必须改成 bridge |
+
+### 图 4-2 · 三条最容易漏的语义
+
+![三条最容易漏的语义](images/diag_dkr_4_2.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：「-p 我写了但没生效」几乎总是因为在 host 模式下——不是 Docker 有问题。
+
+**图中要点**：
+
+- 属主：不加 --as-host-user 时容器内是 root，编译产物与录制文件都归 root，回到宿主无法直接编辑。
+- GPU：--nvidia 要在构建与运行两处都开，只开一端等于没有 GPU。
+- Isaac 入口点：--keep-isaac-entrypoint 只对 NVIDIA 变体有意义，常规覆盖会破坏它准备渲染环境的入口点。
+- 网络：缺省 --net=host，服务直接占用宿主端口；host 模式下 -P/--publish 被 Docker 忽略。
+- 默认端口：缺省已含 8765 / 8766 / 5173，Foxglove、OrbisView、Vite 可直接访问。
+
+### 手写 docker run（逐项验证参数）
+
+```bash
+docker run --rm -it \
+  --ipc=private --shm-size=8g \
+  -v "$PWD":/workspace/autonomy -w /workspace/autonomy \
+  autonomy.platform.x86_64 bash
+
+# 进容器第一件事：核对共享内存
+df -h /dev/shm | tail -1     # 应等于 --shm-size
+```
+
+**要点**
+
+- --ipc=private：独立 IPC 命名空间，避免信号量串扰
+- --shm-size=8g：默认 64 MB，大包通道块分配失败
+- -v：不挂载时编的是镜像里的旧代码
+- -w：工作目录决定相对路径如何解析
+
+共享内存容量上限约束「块大小 × 块数」之和；8 GB 来自基准与仿真的实测需求。
+
+### 图 4-3 · docker run 的关键参数：私有 IPC、8 GB 共享内存、工作区挂载，以及进容器后的第一项核对
+
+![docker run 的关键参数：私有 IPC、8 GB 共享内存、工作区挂载，以及进容器后的第一项核对](images/fig_docker_flags.png)
+
+*图源：docs/source/02_Installation/images/fig_docker_flags.png*
+
+手写 docker run 时逐项确认四个参数：--ipc=private 给独立 IPC 命名空间，否则多个容器共享信号量会互相污染；--shm-size=8g 把 /dev/shm 从默认 64 MB 提到 8 GB，8 GB 不是拍脑袋的数字，而是共享内存容量上限要容纳「块大小 × 块数」之和，10 MiB 量级的点云在小容量下直接分配失败；-v "$PWD":/workspace/autonomy 把宿主仓库挂进来，不挂载时编的是镜像内旧代码；-w /workspace/autonomy 让相对路径有确定含义。进容器第一件事是核对 df -h /dev/shm 的最后一行是否等于 --shm-size，因为共享内存不足的报错未必指向共享内存。
+
+### 图 4-4 · 七条挂载（run_autonomy.py 实际拼入）
+
+![七条挂载（run_autonomy.py 实际拼入）](images/diag_dkr_4_4.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：路径判断方法：先问「这条命令现在跑在宿主还是容器里」。
+
+**图中要点**：
+
+| 挂载 | 说明 |
+|---|---|
+| -v <repo>:/workspace/autonomy | 源码与构建产物，容器内工作目录固定在此 |
+| -v /dev:/dev | 设备节点（串口、相机、输入设备） |
+| -v /run/dbus:/run/dbus | D-Bus，bluetoothctl 等需要 |
+| -v /etc/localtime:/etc/localtime:ro | 时区只读 |
+| -v /lib/modules:/lib/modules:ro | 内核模块只读 |
+| X11 套接字 | GUI 可视化 |
+| --datasets 给的 /data（只读） | 数据集只读挂载，往里写会失败，不是 bug |
+
+### 图 4-5 · 深入：七条挂载的读写语义与越界后果
+
+![深入：七条挂载的读写语义与越界后果](images/diag_dkr_4_5.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+挂载决定「容器能看见什么、能不能写」；只读挂载往里写会失败不是 bug
+
+**图解读**：run_autonomy.py 实际拼入的七条挂载按读写语义分三类。读写的是仓库（<repo>:/workspace/autonomy，源码与构建产物，容器内工作目录 -w 固定在此）、设备节点（/dev:/dev，串口、相机、输入设备）、D-Bus（/run/dbus，bluetoothctl 等系统调用）以及 X11 套接字（GUI 可视化）。只读的有三处：/etc/localtime:ro 让容器时区与宿主一致，否则日志按 UTC 记会差 8 小时；/lib/modules:ro 给内核模块目录；--datasets 指定的 /data 是只读数据集挂载，往里写会报 Read-only file system，这不是 bug，输出应写到 /workspace/autonomy 下的可写路径。另有两条容易忽略的事实：脚本缺省就带 --net=host 与 --privileged，且没有传 --ipc（即私有 IPC 命名空间）；改源码靠挂载生效不用重建镜像，但改依赖或 CMake 配置必须重建镜像，因为它们不在挂载范围。
+
+**图中要点**：
+
+| 挂载 | 读写 | 作用 | 漏挂 / 越界后果 |
+|---|---|---|---|
+| <repo>:/workspace/autonomy | 读写 | 源码与构建产物；-w 固定在此 | 不挂载 → 编的是镜像内旧代码，改了没生效；依赖或 CMake 配置仍须重建镜像 |
+| /dev:/dev | 读写 | 设备节点：串口、相机、输入设备 | 设备打不开；设备号在重启后漂移时还要配 udev 规则 |
+| /run/dbus | 读写 | D-Bus：bluetoothctl 等系统调用 | 报 unable to connect to system bus，蓝牙与系统服务不可用 |
+| /etc/localtime:ro | 只读 | 时区与宿主一致 | 容器按 UTC 记日志，与宿主日志差 8 小时，按时间戳对照会错位 |
+| /lib/modules:ro | 只读 | 内核模块目录 | 缺挂时内核模块相关工具报错；容器内本就不该加载模块 |
+| X11 套接字 | 读写 | GUI 可视化（autoviz 等窗口） | 窗口打不开；无 X 转发时只能靠 Foxglove / Web 端看 |
+| --datasets → /data | 只读 | 数据集只读挂载 | 往里写报 Read-only file system，这不是 bug；输出写到 /workspace/autonomy 下 |
+
+### 图 4-6 · 网络与端口
+
+![网络与端口](images/diag_dkr_4_6.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：容器内 bridge.pb.txt 的 grpc.host 若仍是 127.0.0.1，映射出去依然连不上。
+
+**图中要点**：
+
+| 事实 | 后果 |
+|---|---|
+| 缺省 --net=host | 服务直接占用宿主端口 |
+| host 模式下 -P/--publish 被 Docker 忽略 | 映射不生效，别指望改端口 |
+| 缺省已含 8765 / 8766 / 5173 | Foxglove、OrbisView、Vite 可直接访问 |
+| 需要端口映射时改用 --network bridge | 非 host 模式才能 -p |
+| --publish 5005:5005 | 只解决容器外能连到容器内 5005；grpc.host 仍须改 |
+
+---
+
+## 第 5 章 容器内运行与路径
+
+*路径对照 · 容器内启动 · 四步自检*
+
+容器把「依赖」与「代码」分开，代价是挂载、共享内存、端口、工作目录四个边界要自己划。
+
+### 图 5-1 · 路径对照（混用是「改了没生效」的常见原因）
+
+![路径对照（混用是「改了没生效」的常见原因）](images/diag_dkr_5_1.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：容器内的工作目录固定是 /workspace/autonomy，脚本里的 -v 也只映射这一个仓库根。
+
+**图中要点**：
+
+| 用途 | 宿主路径 | 容器内路径 |
+|---|---|---|
+| 源码 | $PWD | /workspace/autonomy |
+| 构建产物 | $PWD/build/release | /workspace/autonomy/build/release |
+| 配置 | $PWD/autonomy/<域>/conf | /workspace/autonomy/autonomy/<域>/conf |
+| 地图 | $PWD/data/maps | /workspace/autonomy/data/maps |
+| 数据集 | --datasets 指定 | /data（只读） |
+
+### 图 5-2 · 宿主与容器路径一一对照
+
+![宿主与容器路径一一对照](images/diag_docker_paths.png)
+
+*自制图：依据 docs/source/04_Running/05_docker_runtime.md 与 run_autonomy.py 整理*
+
+路径混用是「改了没生效」最常见的原因。原则只有一条：在容器里，所有路径都以 /workspace/autonomy 开头；在宿主机上执行 docker run / run_autonomy.py 时用 $PWD。五组对照：宿主 $PWD（仓库根）对应容器 /workspace/autonomy，通过 -v <repo>:/workspace/autonomy 读写挂载；$PWD/build/release 对应 /workspace/autonomy/build/release，产物落在预设目录而不是 build/bin；$PWD/autonomy/<域>/conf 对应 /workspace/autonomy/autonomy/<域>/conf，改 conf 不需要重建镜像；$PWD/data/maps 对应 /workspace/autonomy/data/maps，启动前要 mkdir -p data/maps；--datasets 指定的目录映射为只读的 /data，往里写会失败，这不是 bug。容器内启动命令同样只把路径换成容器内路径：export PATH=/workspace/autonomy/build/release/bin:$PATH；export AUTOLINK_LAUNCH_PATH=/workspace/autonomy/autonomy/system/launch；cd /workspace/autonomy && mkdir -p data/maps；autolink launch start autonomy.launch。判断方法：先问「这条命令现在跑在宿主还是容器里」。
+
+### 容器内启动
+
+```bash
+export PATH="/workspace/autonomy/build/release/bin:$PATH"
+export AUTOLINK_LAUNCH_PATH="/workspace/autonomy/autonomy/system/launch"
+cd /workspace/autonomy && mkdir -p data/maps
+autolink launch start autonomy.launch
+```
+
+**要点**
+
+- build/release/bin 而不是 build/bin（预设构建产物在预设目录）
+- AUTOLINK_LAUNCH_PATH 必须指向容器内路径
+- data/maps 要给定位写状态文件用
+- 与宿主一致，只把路径换成容器内路径
+
+三处容易漏：产物目录、launch 路径、data/maps 目录。
+
+### 进容器四步自检
+
+```bash
+df -h /dev/shm | tail -1          # 1 共享内存应等于 --shm-size
+ls build/release/bin | head        # 2 产物在预设目录
+echo $AUTOLINK_LAUNCH_PATH         # 3 launch 路径
+autolink node list                 # 4 进程是否都在
+```
+
+**要点**
+
+- 与运行验证的四层验证对应
+- 第 1、2 项错了，后面所有排错都会走弯路
+- 四项都过再启动全栈
+- autolink.* 命令不存在：PATH 未含 build/release/bin
+
+四步自检是容器排障的第一道闸门。
+
+### 图 5-3 · 容器数据流
+
+![容器数据流](images/diag_dkr_5_3.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：grpcurl -plaintext localhost:5005 list 可验证端口与监听地址两处都改对。
+
+**图中步骤**：
+
+1. **宿主源码 $PWD** — 通过 -v 挂载到容器内 /workspace/autonomy。
+2. **容器内构建** — 产物落在 build/release（预设目录）。
+3. **autolink launch** — 启动 autonomy.launch，加载容器内路径。
+4. **bridge 监听 5005** — grpc.host 不能是 127.0.0.1。
+5. **--publish 映射** — 宿主 5005 可连；--network bridge 时生效。
+6. **--datasets 挂载** — 只读 /data 提供数据集。
+
+### 图 5-4 · 端口与监听地址
+
+![端口与监听地址](images/diag_dkr_5_4.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：端口与监听地址是两件事，只做一件等于没做。
+
+**图中要点**：
+
+| 项 | 说明 |
+|---|---|
+| --publish 5005:5005 | 把桥接端口暴露出去的最小配置，对应 bridge.pb.txt 的 port: 5005 |
+| grpc.host | 容器内若仍是 127.0.0.1，服务端只监听回环，映射出去也连不上 |
+| 两处一起改 | 可达 = 端口映射  且  监听地址 ≠ 回环 |
+| 验证 | grpcurl -plaintext localhost:5005 list |
+| 注意 | host 网络模式下 -p 被忽略，改端口需先切 --network bridge |
+
+### 图 5-5 · 深入：端口可达的两个条件与常见误配
+
+![深入：端口可达的两个条件与常见误配](images/diag_dkr_5_5.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+可达 = 端口映射  且  监听地址 ≠ 回环；只做一件等于没做
+
+**图解读**：端口连不上通常是两个独立条件里少做了一个。条件一是端口映射：--publish 5005:5005 只解决「容器外能连到容器内 5005」，而且脚本缺省的 --net=host 模式下 Docker 会忽略所有 -p/-P，服务直接占用宿主端口，要改端口必须先切到 --network bridge。条件二是监听地址：容器内 bridge.pb.txt 的 grpc.host 若仍是 127.0.0.1，服务端只监听回环，端口映射出去也连不上，两处必须一起改。脚本缺省已含 8765、8766、5173 三个端口（Foxglove、OrbisView、Vite），在 host 网络模式下若宿主已有进程占用会直接绑定失败；选 webrtc profile 时额外需要 49100/udp 与 49100/tcp 同时放行，只选默认 profile 时 49100 不暴露。验证顺序：docker inspect 看 NetworkMode → 改 grpc.host → grpcurl -plaintext localhost:5005 list。
+
+**图中要点**：
+
+| 条件 / 参数 | 正确配置 | 不满足时的症状 | 验证方法 |
+|---|---|---|---|
+| 条件一：端口映射 | --publish 5005:5005（仅在非 host 网络生效） | 宿主或平台连不上 5005 | ss -lntp / grep 5005 |
+| 缺省网络模式 | --net=host：服务直接占用宿主端口 | host 模式下 -p/-P 被 Docker 忽略，改端口不生效 | docker inspect 看 NetworkMode |
+| 条件二：监听地址 | 容器内 bridge.pb.txt 的 grpc.host 改为非回环地址 | 只监听 127.0.0.1，端口映射出去依然连不上 | grpcurl -plaintext localhost:5005 list |
+| 缺省已含端口 | 8765 / 8766 / 5173（Foxglove、OrbisView、Vite） | host 模式下与宿主进程抢端口直接绑定失败 | ss -lntp / grep -E '8765/8766/5173' |
+| webrtc profile 端口 | 49100/udp 与 49100/tcp 同时放行 | 只选默认 profile 时 49100 不暴露，串流建不起来 | 换 profile 或手工 --publish 49100:49100 |
+| 多容器共存 | --ipc=private + --shm-size=8g | 信号量串扰；/dev/shm 只有 64 MB 时大包失败 | df -h /dev/shm / tail -1 |
+
+---
+
+## 第 6 章 排障与 FAQ
+
+*路径 → IPC → 库 三段查*
+
+容器里的问题集中在三处接缝：路径、IPC、库版本。先说清一个前提——run_autonomy.py 缺省用 --net=host 与 --privileged，并显式挂了七条路径，没有传 --ipc。
+
+### 图 6-1 · 路径问题
+
+![路径问题](images/diag_dkr_6_1.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：路径判断方法：先问「这条命令现在跑在宿主还是容器里」。
+
+**图中要点**：
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 看不到源码改动 | 挂载点不是仓库根 | 确认 autonomy_dev_dir 指向该 checkout |
+| 报某个路径不存在 | 用了宿主绝对路径 | 换成 /workspace/autonomy/... |
+| 写文件失败 | 挂载为 :ro | /data 与 /lib/modules 是只读的，不是 bug |
+| 配置改了不生效 | 改的是宿主另一份拷贝 | 对照路径表确认是同一个文件 |
+| autolink launch 找不到文件 | 容器内路径写成宿主路径 | 用 /workspace/autonomy/... |
+
+### 图 6-2 · IPC 与共享内存
+
+![IPC 与共享内存](images/diag_dkr_6_2.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：三条都是「传输层看起来正常，大数据量时突然不行」。
+
+**图中要点**：
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 同容器内多进程正常，跨容器收不到 | 两个容器 IPC 命名空间不同 | 让 --ipc 指向同一命名空间或都用 host |
+| 小消息正常、点云/图像收发失败 | /dev/shm 超 64 MB | --shm-size=8g 并核对 df -h /dev/shm |
+| 报 Bus error 或段错误 | 共享内存段分配失败 | 提高 shm 上限并检查 --ipc |
+| 点云通道失败、小消息正常 | /dev/shm 太小 | 加 --shm-size=8g 与 --ipc=private |
+
+### 图 6-3 · 库与版本
+
+![库与版本](images/diag_dkr_6_3.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：「宿主构建、容器运行」模式下库版本不一致最常见：链接期通过、运行期崩，日志里只有信号。
+
+**图中要点**：
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 缺库 | 运行期依赖未带入 | 补齐依赖 |
+| 启动即崩 | 库版本不一致 | 统一版本；比对两侧 ldd 输出 |
+| 命令找不到 | 环境未加载 | 容器内重新 source |
+| 宿主构建、容器运行崩溃 | 宿主 glog/protobuf/ceres 与镜像不同 | 比对 ldd，不要猜 |
+
+### 图 6-4 · 用户与属主
+
+![用户与属主](images/diag_dkr_6_4.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：不加时编译产物与录制文件都归 root，回到宿主无法直接编辑。
+
+**图中要点**：
+
+| 方式 | 行为 |
+|---|---|
+| 缺省 | 以 root 进入容器 |
+| --as-host-user | 以宿主 uid:gid 进入，容器内新建文件在宿主上属主是你自己 |
+| AUTONOMY_RUN_AS_HOST_USER=1 | 等价于 --as-host-user |
+| 代价 | install_*.sh 与部分构建步骤可能需要额外权限处理 |
+| 常见症状 | 二进制产物属主混乱通常就出在这一项 |
+
+### 图 6-5 · 失败模式总表
+
+![失败模式总表](images/diag_dkr_6_5.png)
+
+*自制图：依据 docs/source/02_Installation / 04_Running 与 docker 源码整理*
+
+**图解读**：路径看 /workspace/autonomy，IPC 看 --ipc 与 shm 上限，库看两侧版本是否一致。
+
+**图中要点**：
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 点云通道失败、小消息正常 | /dev/shm 不足 | --shm-size=8g --ipc=private |
+| GPU 不可用 | 只在构建或只在运行时开 nvidia | 两处都开 |
+| Isaac 起不来 | 入口点被覆盖 | 用 isaac-kit profile 或 --keep-isaac-entrypoint |
+| autolink.* 命令不存在 | PATH 未含 build/release/bin | 显式 export |
+| 平台连不上 5005 | 只做了端口映射 | 同时改 grpc.host |
+| 产物归 root | 未加 --as-host-user | 加上并重建容器 |
+| -p 写了没生效 | --net=host 模式下被忽略 | 改 --network bridge |
+| 宿主编译产物在容器里崩 | 库版本不一致 | 比对 ldd，统一版本或容器内重建 |
+
+---
+
+## 总结与下一步
+
+- platforms.yaml 是唯一配置来源：三个平台（x86_64 / nvidia / aarch64）决定镜像，四个 profile（webrtc / navrl / isaac-kit / cross）决定场景
+- 三个镜像变体：x86_64 带交叉工具链、nvidia 基于 Isaac Lab 2.2.0、aarch64 基于 ros:humble-ros-base 并用国内源
+- 两个构建脚本固定标签：x86 脚本 -c/-f/-n，aarch64 脚本 -f 必填；同名镜像会被覆盖，需自行 docker tag
+- run_autonomy.py 收拢平台/profile/挂载/端口；手写 docker run 必带 --ipc=private --shm-size=8g -v -w
+- 容器内路径固定 /workspace/autonomy，产物在 build/release；四步自检：shm、产物、launch 路径、node list
+- 排障按路径 → IPC → 库三段查；--net=host 下 -p 无效，端口映射与 grpc.host 要一起改
+
+---
+
+## 附录
+
+### A. 参考文档
+
+- `docs/source/02_Installation/05_docker.md`
+- `docs/source/04_Running/05_docker_runtime.md`
+- `docs/source/18_Tools/07_docker_scripts.md`
+- `docs/source/19_FAQs/05_docker.md`
+- `docker/config/platforms.yaml`、`docker/run_autonomy.py`、`docker/build_docker_x86_64.py`、`docker/build_docker_aarch64.py`
+
+### B. 命令速查
+
+~~~bash
+python3 docker/build_docker_x86_64.py
+python3 docker/build_docker_x86_64.py -n
+python3 docker/build_docker_x86_64.py -c
+python3 docker/build_docker_aarch64.py -f docker/dockerfile/autonomy.aarch64.dockerfile
+python3 docker/run_autonomy.py --list-configs
+python3 docker/run_autonomy.py --platform x86_64 --as-host-user
+python3 docker/run_autonomy.py --platform nvidia --profile webrtc
+python3 docker/run_autonomy.py -p x86_64 -n yes --profile navrl
+SYSROOT_DIR=<rootfs> python3 docker/run_autonomy.py --platform nvidia --profile cross --build
+docker run --rm -it --ipc=private --shm-size=8g -v "$PWD":/workspace/autonomy -w /workspace/autonomy autonomy.platform.x86_64 bash
+df -h /dev/shm | tail -1
+~~~
+
+---
+
+*本教程由 Autonomy 文档与源码整理生成，配套 PPT 见同目录文件。*
