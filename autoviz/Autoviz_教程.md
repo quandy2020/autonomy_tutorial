@@ -114,9 +114,9 @@
 
 ### 导读 · 图 0-6 怎么用：四件事，四条路径
 
-![从「我要做什么」出发：每一列给第一步命令或入口，以及怎么算通过](images/diag_av_how.png)
+![从「我要做什么」出发：每一张卡片给入口命令或做法，以及怎么算通过](images/diag_av_how.png)
 
-**读图结论**：从「我要做什么」出发：每一列给第一步命令或入口，以及怎么算通过
+**读图结论**：从「我要做什么」出发：每一张卡片给入口命令或做法，以及怎么算通过
 
 *自制图：依据 docs/source/13_Visualization 与 autoviz 源码整理*
 
@@ -330,6 +330,8 @@ Autoviz 按五个模块划分职责。桥接层对接 Autolink 通道：Reader �
 三步分别是：二进制可见、库路径正确、加载预设布局。没有数据时画面是空的，不要误判成「装错了」。
 
 ### 问题 · 三步启动
+
+**终端 · 三步启动**
 
 ~~~bash
 export PATH="$PWD/build/release/bin:$PATH"
@@ -729,6 +731,8 @@ GL 后端按顺序判定：显式软件请求 > 显式硬件 opt-in > 显式关�
 
 ### 形式化 · Displays 条目与 CurrentView
 
+**autoviz/config/default.autoviz（节选）**
+
 ~~~yaml
 Displays:
   - Name: RobotModel
@@ -752,7 +756,7 @@ CurrentView:
 - `Type`：显示类型，如 `PointCloud2`、`Path`、`Map`
 - `Channel`：订阅通道，空串表示不订阅（如 Grid）
 - `Enabled`：关掉后保留配置但不绘制
-- `Properties`：颜色、线宽、`reference_frame` 等
+- `Properties`：颜色、线宽、 `reference_frame` 等
 
 显示项字段缺失或写错：未知类型该条目不加载；Channels 为空只画静态元素；Properties 少写用该类型缺省值。`CurrentView` 存相机：`Type` 选 `Orbit` 或 `FPS`，`Distance`、`Pitch`、`Yaw`、`Target` 决定视角；`FocalShapeSize` 是固定尺寸（如 0.05 m），不随距离缩放。
 
@@ -856,11 +860,16 @@ autoviz 是纯 C++ 桌面程序：Qt 管界面与事件循环，Ogre 管渲染�
 
 ### 直觉 · 动图 5-2 动图：一帧数据到屏幕，跨了五个站
 
-![跨线程只经过一个 MessageQueue：回调线程只推字节，UI 线程每帧只取最新一帧](images/gif_av_frame.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_video_av_frame.png" aria-label="跨线程只经过一个 MessageQueue：回调线程只推字节，UI 线程每帧只取最新一帧" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/video_av_frame.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接或 GIF 兼容版。
+</video>
+
+[播放 2K 视频](videos/video_av_frame.mp4) · [查看 4K 封面](images/poster_video_av_frame_4k.png) · [GIF 兼容版](images/gif_av_frame.gif)
 
 **读图结论**：跨线程只经过一个 MessageQueue：回调线程只推字节，UI 线程每帧只取最新一帧
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
 *自制图：依据 docs/source/13_Visualization 与 autoviz 源码整理*
 
@@ -906,11 +915,16 @@ autoviz 是纯 C++ 桌面程序：Qt 管界面与事件循环，Ogre 管渲染�
 
 ### 例子 · 动图 5-5 动图：深度 1 的队列，被跳过的那几帧去哪了
 
-![写者从不阻塞，只管写；队列只保留最新一帧，被顶掉的帧立即释放——读者拿到的永远是最新帧](images/gif_av_drop.gif)
+<video controls loop muted playsinline preload="metadata" poster="images/poster_video_av_drop.png" aria-label="写者从不阻塞，只管写；队列只保留最新一帧，被顶掉的帧立即释放——读者拿到的永远是最新帧" style="width:100%;height:auto;border-radius:14px;">
+  <source src="videos/video_av_drop.mp4" type="video/mp4">
+  当前查看器不支持 HTML5 视频，请打开下方视频链接或 GIF 兼容版。
+</video>
+
+[播放 2K 视频](videos/video_av_drop.mp4) · [查看 4K 封面](images/poster_video_av_drop_4k.png) · [GIF 兼容版](images/gif_av_drop.gif)
 
 **读图结论**：写者从不阻塞，只管写；队列只保留最新一帧，被顶掉的帧立即释放——读者拿到的永远是最新帧
 
-> ▶ 动图（GIF）：PPT 放映时自动循环播放。
+> ▶ 视频（2480×1134 · 30 fps）：页面内按需播放；PPT 放映时自动循环。GIF 文件保留为兼容备份。
 
 *自制图：依据 docs/source/13_Visualization 与 autoviz 源码整理*
 
@@ -987,6 +1001,8 @@ autoviz 是纯 C++ 桌面程序：Qt 管界面与事件循环，Ogre 管渲染�
 autoviz 的 3D 渲染底座是 OGRE：场景、相机、网格与材质最终都交给它画。这张官方演示画面展示的是引擎自身的能力，不是 autoviz 的运行截图。对使用者真正相关的是上层约束：三个线程域各管什么、显示项怎么声明队列深度、关闭时必须按哪六步走（图 5-8 的线程不变量与关闭纪律）。引擎负责「怎么画」，autoviz 负责「画什么、什么时候能画、退出时先放什么」。
 
 ### 验证 · 冒烟退出与自动化
+
+**终端 · 冒烟环境变量**
 
 ~~~bash
 # 2 秒后调 QWidget::close()，走正常 closeEvent
