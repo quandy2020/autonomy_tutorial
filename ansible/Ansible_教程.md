@@ -13,75 +13,130 @@
 
 以一次发布为主线的操作手册：先只读预检（plan / check / style），再构建制品、分发激活、配置快照、重启与 verify；发到板卡走 cross-release，出问题走回滚与人工恢复，最后是 CI/CD 的 staging → production 晋级与保留期。每条命令都能单独跑，也标明它会不会改目标机。 本册为图解版：目录后的八张图先回答六个问题（是什么 / 解决什么问题 / 有什么好处 / 给谁用 / 怎么用 / 和谁配合）并给出使用者导航；正文每一节都是「一张图 + 一句结论」，详细解读与源码落点写在图下正文与讲稿备注里，只有命令与代码保留文字页。
 
+## 如何使用本教材
+
+先问这一页回答什么，再找图里的因果，最后用验证命令确认。
+
+| 步骤 | 做什么 | 落在哪里 |
+|---|---|---|
+| 01 问题 | 这一章要回答什么 | 章扉页「本章问题」 |
+| 02 直觉 | 先建立可复述的心智模型 | 章首导读图 |
+| 03 形式化 | 定义、接口、协议与公式 | 机制图与接口表 |
+| 04 例子 | 代码、终端与真实案例 | 代码页与终端记录 |
+| 05 边界 | 何时不适用、失败与代价 | 边界图与常见误解 |
+| 06 验证 | 用命令与判据确认结果 | 验证判据与追溯表 |
+| 07 小结 | 带走结论与遗留问题 | 章末复盘 |
+
+**每一页怎么读**
+
+- 标题定位：先读页标题，确认这一页回答哪个问题。
+- 图为主证：先看页眉读图结论，再回图里找因果。
+- 表为契约：接口、决策与追溯，以表格字段为准。
+- 验证收口：每章末用「约束 → 设计 → 验证」自检。
+- 七步动线：章扉页页底七枚色块，实色 = 本章正文讲到该阶段，灰框 = 未覆盖，由章末复盘兜底。
+
+**符号与证据口径**
+
+- 图 X-Y：章号-序号，图注说明机制或证据来源。
+- 读图结论：蓝色标签，一句话给出图的判断。
+- 黄色结论条：边界或结论，取自文档、源码或实测。
+- 待确认：仓库内未核实，不得当作最终结论。
+- `命令`：等宽字，可直接复制执行。
+
+> 一句话：每章从「本章问题」出发，到「章末复盘」收口；先图后字，先结论后证据。
+
 ## 目录
 
-1. [第 1 章 认识 Ansible 方案](#第-1-章-认识-ansible-方案)
-2. [第 2 章 环境与 inventory](#第-2-章-环境与-inventory)
-3. [第 3 章 deploy.sh 命令行](#第-3-章-deploysh-命令行)
-4. [第 4 章 构建与制品](#第-4-章-构建与制品)
-5. [第 5 章 交叉编译与模块发布](#第-5-章-交叉编译与模块发布)
-6. [第 6 章 发布、滚动与回滚](#第-6-章-发布滚动与回滚)
-7. [第 7 章 CI/CD 与排障](#第-7-章-cicd-与排障)
+1. [第 1 章 一个入口怎样覆盖十二种发布模式？](#第-1-章-一个入口怎样覆盖十二种发布模式)
+   - 边界与成功标准、十二种模式、目录分工、发布链
+2. [第 2 章 五套环境、vars 三份配置怎样划边界？](#第-2-章-五套环境vars-三份配置怎样划边界)
+   - 五套环境、目录结构、vars 配置、首次准备、doctor.sh
+3. [第 3 章 先查再执行：deploy.sh 怎么用？](#第-3-章-先查再执行deploysh-怎么用)
+   - 用法与默认、常用参数、先查再执行、颜色与帮助
+4. [第 4 章 style 门禁与本机 / 远程构建如何产出制品？](#第-4-章-style-门禁与本机--远程构建如何产出制品)
+   - style 门禁、本机 build、远程 build、模块编译、release 与制品
+5. [第 5 章 board 端交付怎样隔离工具链并保持一致？](#第-5-章-board-端交付怎样隔离工具链并保持一致)
+   - 五个 Profile、准备一次、一键命令、sysroot 与缓存、模块增量发布
+6. [第 6 章 失败时如何先自动恢复再人工介入？](#第-6-章-失败时如何先自动恢复再人工介入)
+   - 滚动发布的四个机制、配置快照、版本链接、回滚、增量分发
+7. [第 7 章 staging 到 production 的晋级凭什么可信？](#第-7-章-staging-到-production-的晋级凭什么可信)
+   - CI 工作流、staging 验收、production 晋级、健康探针、当前边界
 
-### 图 0-1 · 六个问题一张图：是什么、解决什么问题、有什么好处、给谁用、怎么用、和谁配合
+### 导读 · 图 0-1 六个问题，一张图：Ansible 方案是什么、为什么、怎么用
 
-![六个问题一张图：是什么、解决什么问题、有什么好处、给谁用、怎么用、和谁配合](images/diag_ans_sixq.png)
+![从使用者视角出发：每个问题一句话答案，右侧标出对应章节](images/diag_ans_sixq.png)
+
+**读图结论**：从使用者视角出发：每个问题一句话答案，右侧标出对应章节
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
 导读图。左列：是什么——一个入口 deploy.sh、十二种模式、五套环境的发布体系；解决什么问题——发布可追溯、可回滚、可验证；交叉编译与模块增量发布；有什么好处——12 种模式、10 道关口、5 套环境、5 个交叉 Profile、滚动回滚。右列：给谁用——第一次发布、交叉编译到板卡、发布失败回滚、CI/CD 晋级、只读查看；怎么用——./deploy.sh plan → build → deploy → verify；回滚 restore_config.py；和谁配合——autonomy 制品、docker 构建、autolink 服务、GitHub Actions、目标机 systemd。右侧标出展开章节；先看总图，再按章深入。
 
-### 图 0-2 · 是什么：一个入口、十二种模式、五套环境的发布体系
+### 导读 · 图 0-2 是什么：一个入口、十二种模式、五套环境的发布体系
 
-![是什么：一个入口、十二种模式、五套环境的发布体系](images/diag_ans_what.png)
+![一条发布链：预检 → 构建 → 制品 → 分发 → 激活 → 配置快照 → 重启 → verify](images/diag_ans_what.png)
+
+**读图结论**：一条发布链：预检 → 构建 → 制品 → 分发 → 激活 → 配置快照 → 重启 → verify
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
 链路：预检（plan / check 只读不改目标机） → 构建（build / cross-build 记录提交与 SHA-256） → 制品（tarball + .sha256 架构元数据） → 分发激活（校验摘要 → 临时目录 切换 /opt/autonomy） → verify（只读核对版本 服务与探针）。五条特征：12 种模式——一个入口，按阶段归位；10 道关口——预检 → 构建 → 制品 → 分发 → 激活 → verify；5 套环境——环境与 inventory 分离；5 个交叉 Profile——板端交付六阶段，sysroot 隔离；滚动与回滚——锁、快照、传输校验、探针判据。关键数字：12 种模式——一个入口 deploy.sh，按阶段归位；5 套环境——环境与 inventory 分离；5 个交叉 Profile——工具链隔离，只从 sysroot 取目标产物。边界：机器人业务验收仍由具体平台完成；verify 只读核对版本、服务与健康探针。
 
-### 图 0-3 · 解决什么问题：六个现场，每个坑对应一条机制
+### 导读 · 图 0-3 解决什么问题：发布运维的六个现场，每个坑对应一条机制
 
-![解决什么问题：六个现场，每个坑对应一条机制](images/diag_ans_pain.png)
+![左边每一个坑，都对应 Ansible 方案的一条机制和一个确定的结果](images/diag_ans_pain.png)
+
+**读图结论**：左边每一个坑，都对应 Ansible 方案的一条机制和一个确定的结果
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
 六组对应：发布靠手工，不可追溯 —— 制品含提交与 SHA-256，verify 只读核对，得到「每次发布可追溯」；发坏了回不去 —— 版本链接 + /opt/autonomy.previous + 配置快照，得到「一条命令回滚」；板卡交叉编译工具链串味 —— 五个交叉 Profile + 四行 CMake 隔离，得到「只从 sysroot 取目标产物」；模块改动要全量发布 —— 增量部署指定模块 + 四种更新方式边界，得到「只发改动模块」；滚动发布中途失败 —— 主机锁 + 传输校验 + 探针判据，得到「失败即停，可恢复」；CI 与生产不一致 —— staging 验收一次，production 用同一份制品，得到「accepted.json 三要素一致」。共同机制：发布可追溯、可回滚、可验证；每条命令都能单独跑，也标明会不会改目标机。
 
-### 图 0-4 · 有什么好处：六条收益与代价
+### 导读 · 图 0-4 有什么好处：十二种模式、十道关口、五套环境
 
-![有什么好处：六条收益与代价](images/diag_ans_benefit.png)
+![收益落在使用者手里：发得准、回得去、查得清、晋级稳](images/diag_ans_benefit.png)
+
+**读图结论**：收益落在使用者手里：发得准、回得去、查得清、晋级稳
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
 六条收益：12 种模式——一个入口，按阶段归位；10 道关口——预检 → 构建 → 制品 → 分发 → 激活 → verify；5 套环境——环境与 inventory 分离；5 个交叉 Profile——板端交付六阶段，sysroot 隔离；滚动与回滚——锁、快照、传输校验、探针判据；CI/CD 晋级——staging → production 同一份制品。代价：真实 ARM 构建、板端 systemd、GitHub Actions 生产发布仍待验收。
 
-### 图 0-5 · 给谁用：六类角色，各看各的一张图
+### 导读 · 图 0-5 给谁用：六类角色，各看各的一张图
 
-![给谁用：六类角色，各看各的一张图](images/diag_ans_who.png)
+![同一套发布体系，不同角色只关心自己那一站：你每天敲的命令 + 先读哪章](images/diag_ans_who.png)
+
+**读图结论**：同一套发布体系，不同角色只关心自己那一站：你每天敲的命令 + 先读哪章
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
 六类角色与第一站：第一次发布（./deploy.sh plan robots -l robot01，第 1、3、4 章）；交叉编译到板卡（./deploy.sh cross-release robots -l <host> -K，第 5 章）；发布失败回滚（restore_config.py → restart → verify，第 6 章）；CI/CD 晋级（staging run ID → production，第 7 章）；只想看不想改（check / style / verify，第 3 章）；排障（失败模式与边界，第 7 章）。判断自己属于哪类：看你现在手头是「第一次发布」「交叉编译」「回滚」还是「CI/CD 晋级」。
 
-### 图 0-6 · 怎么用：四件事，四条路径
+### 导读 · 图 0-6 怎么用：四件事，四条路径
 
-![怎么用：四件事，四条路径](images/diag_ans_how.png)
+![从「我要做什么」出发：每一列给第一步命令或入口，以及怎么算通过](images/diag_ans_how.png)
+
+**读图结论**：从「我要做什么」出发：每一列给第一步命令或入口，以及怎么算通过
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
 四条路径（入口 → 通过判据）：1 只读预检——plan / check / style 不改目标机，入口 ./deploy.sh plan robots -l robot01，通过判据「只读预检通过」；2 构建与制品——build / cross-build 产出 tarball + .sha256，入口 ./deploy.sh build ... / ./deploy.sh cross-release ...，通过判据「制品生成且校验通过」；3 发布与验证——deploy 分发激活，verify 只读核对，入口 ./deploy.sh deploy robots -l <host> / ./deploy.sh verify robots -l <host>，通过判据「verify 通过」；4 回滚与恢复——配置快照 + 版本链接 + 人工恢复，入口 restore_config.py → ./deploy.sh restart → verify，通过判据「恢复旧版并复检」。所有路径的前提：先看清模式会不会改目标机——check / style / verify 只读，其余会改。
 
-### 图 0-7 · 和谁配合：上下游都是标准接口
+### 导读 · 图 0-7 和谁配合：Ansible 把制品送到目标机并验证服务
 
-![和谁配合：上下游都是标准接口](images/diag_ans_integ.png)
+![对上游取制品，对下游管目标机：分发、激活、重启、verify 一条链](images/diag_ans_integ.png)
+
+**读图结论**：对上游取制品，对下游管目标机：分发、激活、重启、verify 一条链
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
 配合关系：autonomy 给它「制品（tarball + .sha256）」，收它「发布与激活」；docker 给它「release 容器构建」，收它「镜像与产物」；autolink 给它「服务与 launch」，收它「重启与探针」；GitHub Actions 给它「staging → production 晋级」，收它「同一份制品」；目标机 systemd 给它「服务状态与健康探针」，收它「verify 核对」。要点：制品来自 autonomy 构建，release 用 docker 容器构建，服务由目标机 systemd 托管。
 
-### 图 0-8 · 使用者导航：按你要做的事找章节
+### 导读 · 图 0-8 使用者导航：按你要做的事找章节
 
-![使用者导航：按你要做的事找章节](images/diag_ans_nav.png)
+![四列：你的任务 -> 看哪一章 -> 第一条命令或入口 -> 看到什么算通过](images/diag_ans_nav.png)
+
+**读图结论**：四列：你的任务 -> 看哪一章 -> 第一条命令或入口 -> 看到什么算通过
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
@@ -89,19 +144,30 @@
 
 ---
 
-## 第 1 章 认识 Ansible 方案
+## 第 1 章 一个入口怎样覆盖十二种发布模式？
 
-*一个入口、十二种模式、五套环境*
+*五套环境、十二种模式、逐台推进与回滚；无 Agent，SSH 下发模块*
+
+| 章节要素 | 内容 |
+|---|---|
+| 本章问题 | 一个入口怎样覆盖十二种发布模式？ |
+| 学习目标 | 01. 说出方案边界与成功标准<br>02. 把十二种模式按阶段归位<br>03. 画出一次发布的十道关口 |
+| 前置知识 | Linux、SSH、Ansible 基础；Git 与发布流程概念 |
+| 核心概念 | 一个入口 · 十二种模式 · 五套环境 · 发布链 · 无 Agent 执行模型 |
+| 机制 | ansible/ 把构建、发布、滚动、回滚收敛到 ./deploy.sh 入口；控制节点通过 SSH 下发模块，目标机不需要 Agent。 |
+| 案例 | 动图 1-7 演示一次发布经过十道关口，图 1-4 把十二种模式按阶段归位，图 1-8 画出 Ansible 执行模型。 |
+
+> 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 6/6：问题✓ 直觉✓ 形式化✓ 例子✓ 边界✓ 验证✓ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
 默认行为：在 ansible/ 目录执行 ./deploy.sh <模式> <环境> -l <主机或组>。省略模式即 full，省略环境时发布类默认 robots、其余默认本机。
 
-### 图 1-1 · 边界与成功标准
+### 问题 · 图 1-1 边界与成功标准
 
-![边界与成功标准](images/diag_ans_1_1.png)
+![开发机允许 build 模式；机器人默认 artifact 模式，不在批量部署时编译或重新安装编译依赖。](images/diag_ans_1_1.png)
+
+**读图结论**：开发机允许 build 模式；机器人默认 artifact 模式，不在批量部署时编译或重新安装编译依赖。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：开发机允许 build 模式；机器人默认 artifact 模式，不在批量部署时编译或重新安装编译依赖。
 
 **图中要点**：
 
@@ -112,13 +178,13 @@
 | 打包脚本 | 将已验证的安装树交付为 tarball |
 | GitHub Actions | 执行检查、保管构建产物和进入人工批准的发布环境 |
 
-### 图 1-2 · 成功标准
+### 问题 · 图 1-2 成功标准
 
-![成功标准](images/diag_ans_1_2.png)
+![成功必须同时满足这六条；verify 只读核对版本、服务与已配置的健康探针。](images/diag_ans_1_2.png)
+
+**读图结论**：成功必须同时满足这六条；verify 只读核对版本、服务与已配置的健康探针。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：成功必须同时满足这六条；verify 只读核对版本、服务与已配置的健康探针。
 
 **图中要点**：
 
@@ -129,13 +195,13 @@
 - 服务 active：systemd 服务处于 active。
 - 业务验收：机器人业务验收仍由具体平台完成。
 
-### 图 1-3 · 一个入口，十二种模式
+### 直觉 · 图 1-3 一个入口，十二种模式
 
-![一个入口，十二种模式](images/diag_ans_1_3.png)
+![每一步都能单独执行：plan 验证目标、cross-build 只出制品、deploy 只发归档、verify 只核对。](images/diag_ans_1_3.png)
+
+**读图结论**：每一步都能单独执行：plan 验证目标、cross-build 只出制品、deploy 只发归档、verify 只核对。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：每一步都能单独执行：plan 验证目标、cross-build 只出制品、deploy 只发归档、verify 只核对。
 
 **图中要点**：
 
@@ -154,21 +220,23 @@
 | restart | 重启已安装的 systemd 服务 | 是 |
 | verify | 只读核对版本、服务与健康探针 | 否 |
 
-### 图 1-4 · 12 种模式按阶段归位；底部一行是逐台推进与回滚的三条约束
+### 形式化 · 图 1-4 12 种模式按阶段归位
 
-![12 种模式按阶段归位；底部一行是逐台推进与回滚的三条约束](images/fig_ansible_modes.png)
+![底部一行是逐台推进与回滚的三条约束](images/fig_ansible_modes.png)
+
+**读图结论**：底部一行是逐台推进与回滚的三条约束
 
 *图源：docs/source/02_Installation/images/fig_ansible_modes.png*
 
 十二种模式按阶段归位后只分四类：只读检查（style 检查 clang-format、check 查系统与磁盘、plan 做只读预检并可加 -R 核对构建 ABI 或交叉 Profile）、构建（build 在目标机上编译安装、release 用已有构建容器、cross-build 只在控制机出制品）、发布（full 默认、cross-release 一次编译再发给同 Profile 目标、deploy 分发已有归档并激活）、运维（push 只同步配置有变更才重启、restart 重启 systemd 服务、verify 只读核对版本/服务/健康探针）。只读的三个可以放心跑在量产机上；verify 虽然只读，却会真的发起健康检查请求，探针配错时报失败而不改状态。底部一行是逐台推进与回滚的三条约束：按主机逐台激活（默认一批一台）、共享主机锁、健康检查失败即停后续批次。
 
-### 图 1-5 · 目录分工
+### 例子 · 图 1-5 目录分工
 
-![目录分工](images/diag_ans_1_5.png)
+![playbook 只做编排，具体步骤在角色里。](images/diag_ans_1_5.png)
+
+**读图结论**：playbook 只做编排，具体步骤在角色里。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：playbook 只做编排，具体步骤在角色里。
 
 **图中要点**：
 
@@ -181,13 +249,13 @@
 | scripts/ | 控制机初始化、制品校验、差分分发、审计、Vault | — |
 | tests/ molecule/ | 语法、lint 与隔离回归场景 | — |
 
-### 图 1-6 · 一次发布经过什么
+### 边界 · 图 1-6 一次发布经过什么
 
-![一次发布经过什么](images/diag_ans_1_6.png)
+![把整条链拆开跑，是排查「发布失败」的第一步——先确认制品本身好，再确认分发与激活。](images/diag_ans_1_6.png)
+
+**读图结论**：把整条链拆开跑，是排查「发布失败」的第一步——先确认制品本身好，再确认分发与激活。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：把整条链拆开跑，是排查「发布失败」的第一步——先确认制品本身好，再确认分发与激活。
 
 **图中步骤**：
 
@@ -200,29 +268,86 @@
 7. **重启服务** — 有变更才重启 systemd 服务。
 8. **verify** — 只读核对安装版本、服务状态与健康探针。
 
-### 图 1-7 · 一次发布的十道关口与失败恢复
+### 边界 · 动图 1-7 动图：一次发布经过的十道关口
 
-![一次发布的十道关口与失败恢复](images/diag_ansible_flow.png)
+![只读的检查放最前，改动放在主机锁内；任何一道关口不过，就停在原地而不是带病上线](images/gif_an_ten.gif)
+
+**读图结论**：只读的检查放最前，改动放在主机锁内；任何一道关口不过，就停在原地而不是带病上线
+
+> ▶ 动图（GIF）：PPT 放映时自动循环播放。
 
 *自制图：依据 ansible/docs/deployment.md 与 ansible/README.md 整理*
 
-一次发布拆成十道关口。前五道在改动之前：① plan / check 只读预检（目标、系统、架构、磁盘、所需命令、ABI/Profile），不改动目标机；② style 只读检查代码规范，格式门禁失败可从 workflow 下载 autonomy-style-report；③ build / cross-build 编译并生成制品，记录源码提交与 SHA-256，cross-build 只出制品不部署；④ 取主机锁 .deployment-lock/owner.json，记录操作类型与 UTC 时间，同一台机共享一把锁；⑤ deploy 分发，可差分传输，先校验摘要、解压到临时目录再激活。后五道在目标机上：⑥ 激活版本，切换 /opt/autonomy 链接，旧版保留为 /opt/autonomy.previous 并保留 /opt/autonomy-releases/；⑦ 配置快照，推送前保存 .autonomy-config-*，无变更则删除，有变更才重启服务；(8) restart 重启 systemd 服务（配置在 /etc/autonomy，数据在 /var/lib/autonomy）；(9) verify 只读核对安装版本、服务状态与健康探针（autonomy_health_probe_argv，默认超时 15 s）；(10) 判定与回滚：成功继续后续批次，失败停止后续批次。自动恢复的前提是存在上一版健康记录、且服务集合与 systemd 单元一致，否则人工介入，顺序是 restore_config.py <配置目录> <快照路径> → ./deploy.sh restart → ./deploy.sh verify。12 种模式按阶段归位：style / check / plan 只读，build / full / release / cross-build / cross-release 构建，deploy / push / restart / verify 发布与运维。
+动图按蛇形顺序点亮一次发布的十道关口，前五关在改动之前：① plan / check——只读预检目标、系统、架构、磁盘、所需命令、ABI / Profile，不改动目标机；② style——代码规范检查，只读、不改源码，格式门禁失败可下载 autonomy-style-report；③ build / cross-build——编译并生成制品，记录源码提交与 SHA-256，cross-build 只出制品不部署；④ 取主机锁——.deployment-lock/owner.json 记录操作类型与 UTC 时间，同一台机共享一把锁；⑤ deploy 分发——差分传输、校验摘要，先解压到临时目录再激活。后五关在目标机上：⑥ 激活版本——切换 /opt/autonomy 链接，旧版保留为 /opt/autonomy.previous 与 /opt/autonomy-releases/；⑦ 配置快照——推送前保存 .autonomy-config-*，无变更则删除，有变更才重启服务；⑧ restart——重启 systemd 服务（配置在 /etc/autonomy，数据在 /var/lib/autonomy）；⑨ verify——只读核对安装版本、服务状态与健康探针（autonomy_health_probe_argv，默认超时 15 s）；⑩ 判定与回滚——成功继续后续批次，失败停止后续批次；自动恢复的前提是存在上一版健康记录、且服务集合与 systemd 单元一致，否则人工介入。12 种模式按阶段归位：style / check / plan 只读，build / full / release / cross-build / cross-release 构建，deploy / push / restart / verify 发布与运维。
+
+### 验证 · 图 1-8 Ansible 执行模型：无 Agent，SSH 下发模块，结果回传
+
+![左侧为 Ansible 官方 Logo；右侧是 Ansible 的通用执行模型，以及本仓库 ansible/ 沿用该模型的落地方式](images/ansible_ecosystem.png)
+
+**读图结论**：左侧为 Ansible 官方 Logo；右侧是 Ansible 的通用执行模型，以及本仓库 ansible/ 沿用该模型的落地方式
+
+*图源：Ansible 官方 Logo（ansible.com）+ 右侧自制图。*
+
+Ansible 的通用执行模型：控制节点只需 SSH 与 Python 运行时，把模块与参数下发到被控节点执行，结果以 JSON 回传；被控节点不常驻 agent，playbook 声明「要达到什么」，重复执行结果一致（幂等）。左侧是 Ansible 官方 Logo，右侧是通用模型整理。本仓库 ansible/ 沿用同一模型并收敛成机器人发布流水线：5 套环境、12 种模式、`deploy.sh <模式> <环境> -l <主机>` 逐台推进、失败即停、可回滚（见图 1-3、图 1-7）。
 
 ---
 
-## 第 2 章 环境与 inventory
+### 小结 · 第 1 章复盘：认识 Ansible 方案
 
-*五套环境 · vars 三份配置 · 首次准备*
+**约束 → 设计 → 验证**
+
+| 约束 / 问题 | 设计响应 | 验证方式 |
+|---|---|---|
+| 发布入口统一 | ./deploy.sh + 十二种模式归位 | 图 1-3 / 1-4 核对 |
+| 发布过程可回滚 | 十道关口 + 逐台推进与回滚约束 | 动图 1-7 与图 1-4 底部约束核对 |
+
+**常见误解**
+
+- × 以为目标机要装 Agent
+- × 把发布模式当成独立脚本集合，忽略统一入口
+
+**验证判据**
+
+- ✓ 按图 1-3 说出十二种模式
+- ✓ 按图 1-4 把模式归到阶段
+- ✓ 按图 1-6 复述一次发布链
+
+**本章总结**
+
+Ansible 方案的收益是统一入口与可回滚；代价是目标机必须可 SSH，发布必须逐台推进。
+
+**遗留问题与待确认**
+
+- 不同环境的网络隔离策略未在本册逐项列出，待确认
+
+**下一章**：[第 2 章 五套环境、vars 三份配置怎样划边界？](#第-2-章-五套环境vars-三份配置怎样划边界)
+
+---
+
+## 第 2 章 五套环境、vars 三份配置怎样划边界？
+
+*inventory 管理本机、robots、staging、production、sim 与 demo；vars 三份发布配置*
+
+| 章节要素 | 内容 |
+|---|---|
+| 本章问题 | 五套环境、vars 三份配置怎样划边界？ |
+| 学习目标 | 01. 列出五套环境与适用场景<br>02. 找到 vars 三份配置的位置<br>03. 按 inventory 要点完成首次准备 |
+| 前置知识 | 第 1 章发布链；Ansible inventory 与 YAML 基础 |
+| 核心概念 | 五套环境 · inventory · vars 三份 · 首次准备 · doctor.sh |
+| 机制 | inventory 用主机与组定义五套环境，-l 选择目标；vars 三份配置分别承接发布、环境与口令等参数。 |
+| 案例 | 图 2-1 列出五套环境，图 2-2 给出 vars 三份发布配置，代码页给出首次准备命令。 |
+
+> 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 4/6：问题✓ 直觉○ 形式化✓ 例子✓ 边界✓ 验证○ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
 inventory/ 管理本机、robots、staging、production、sim 和 demo，用 -l 选择主机或组；demo 支持用户目录安装。
 
-### 图 2-1 · 五套环境
+### 问题 · 图 2-1 五套环境
 
-![五套环境](images/diag_ans_2_1.png)
+![环境名放在模式后，通过 -l 缩小目标。](images/diag_ans_2_1.png)
+
+**读图结论**：环境名放在模式后，通过 -l 缩小目标。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：环境名放在模式后，通过 -l 缩小目标。
 
 **图中要点**：
 
@@ -234,9 +359,9 @@ inventory/ 管理本机、robots、staging、production、sim 和 demo，用 -l 
 | sim | 仿真环境 | sim playbook |
 | demo | 演示环境 | 支持用户目录安装，vars/release-demo.yml |
 
-### ansible/ 目录结构
+### 形式化 · ansible/ 目录结构
 
-```text
+~~~text
 ansible/
 ├── deploy.sh                 # 唯一入口：12 种模式
 ├── ansible.cfg               # Ansible 配置
@@ -252,7 +377,7 @@ ansible/
 ├── roles/                    # 10 个角色（openbot.autonomy_ops Collection）
 ├── scripts/                  # doctor / artifact_delta / deployment_audit / probe_bridge …
 ├── tests/  molecule/
-```
+~~~
 
 **要点**
 
@@ -263,9 +388,11 @@ ansible/
 
 roles 以 openbot.autonomy_ops Collection 的形式被引用，playbook 只做编排。
 
-### 图 2-2 · vars 三份发布配置
+### 例子 · 图 2-2 vars 三份发布配置
 
-![vars 三份发布配置](images/diag_ans_2_2.png)
+![release.yml 的 build_args 示例：--packages-up-to autonomy --cmake-args -DBUILD_GRPC=ON -DAUTONO…](images/diag_ans_2_2.png)
+
+**读图结论**：release.yml 的 build_args 示例：--packages-up-to autonomy --cmake-args -DBUILD_GRPC=ON -DAUTONO…
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
@@ -280,9 +407,9 @@ roles 以 openbot.autonomy_ops Collection 的形式被引用，playbook 只做�
 | vars/release-demo.yml | demo 安装 | 用户目录安装配置 |
 | vars/lock.yml | 版本锁定 | 生产基线 Ubuntu 22.04，默认不安装依赖；开启锁定依赖需精确 APT 版本 |
 
-### 首次准备
+### 例子 · 首次准备
 
-```bash
+~~~bash
 # 1) 新工作区先初始化子模块
 git submodule update --init --recursive
 
@@ -297,7 +424,7 @@ cd ansible
 # 4) 只读预检
 ./deploy.sh check robots -l robot01
 ./deploy.sh plan robots -l robot01 --release-config vars/release.yml
-```
+~~~
 
 **要点**
 
@@ -308,13 +435,13 @@ cd ansible
 
 首次配置见 ansible/docs/README.md；plan 会把架构、系统版本、磁盘与构建 ABI 一次对齐。
 
-### 图 2-3 · inventory 配置要点
+### 边界 · 图 2-3 inventory 配置要点
 
-![inventory 配置要点](images/diag_ans_2_3.png)
+![生产与 staging 的每台目标都需配置 autonomy_health_probe_argv，否则 verify 输出缺探针结果。](images/diag_ans_2_3.png)
+
+**读图结论**：生产与 staging 的每台目标都需配置 autonomy_health_probe_argv，否则 verify 输出缺探针结果。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：生产与 staging 的每台目标都需配置 autonomy_health_probe_argv，否则 verify 输出缺探针结果。
 
 **图中要点**：
 
@@ -329,15 +456,58 @@ cd ansible
 
 ---
 
-## 第 3 章 deploy.sh 命令行
+### 小结 · 第 2 章复盘：环境与 inventory
 
-*用法 · 参数 · 先查再执行 · 颜色与帮助*
+**约束 → 设计 → 验证**
+
+| 约束 / 问题 | 设计响应 | 验证方式 |
+|---|---|---|
+| 目标机分组清晰 | 五套环境 inventory + -l 选择 | 图 2-1 / 2-3 核对 |
+| 发布参数集中 | vars 三份配置 | 图 2-2 与变量文件核对 |
+
+**常见误解**
+
+- × 把 demo 当成 production 使用
+- × 把环境变量写死在 inventory 里
+
+**验证判据**
+
+- ✓ 按图 2-1 说出每套环境的用途
+- ✓ 按图 2-2 找到三份 vars
+- ✓ 按代码页完成首次准备
+
+**本章总结**
+
+环境与 inventory 是发布边界：目标机分组、变量来源与首次准备必须在执行前说清楚。
+
+**遗留问题与待确认**
+
+- doctor.sh 的检查项以仓库最新脚本为准，待确认
+
+**下一章**：[第 3 章 先查再执行：deploy.sh 怎么用？](#第-3-章-先查再执行deploysh-怎么用)
+
+---
+
+## 第 3 章 先查再执行：deploy.sh 怎么用？
+
+*用法与默认、常用参数、check / plan / cross-release 预检、颜色与帮助*
+
+| 章节要素 | 内容 |
+|---|---|
+| 本章问题 | 先查再执行：deploy.sh 怎么用？ |
+| 学习目标 | 01. 复述默认模式与环境<br>02. 按任务选择常用参数<br>03. 先用预检再执行发布 |
+| 前置知识 | 第 1–2 章模式与环境；shell 命令行基础 |
+| 核心概念 | 用法与默认 · 常用参数 · 预检差异 · 先查再执行 · 颜色与帮助 |
+| 机制 | 在 ansible/ 执行 ./deploy.sh [模式] [环境] [参数]；省略模式即 full，发布类默认 robots、其余默认本机；先跑 check / plan 再执行。 |
+| 案例 | 图 3-1 给出常用参数，图 3-2 对照 check / plan / cross-release 三种预检，代码页给出先查再执行示例。 |
+
+> 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 3/6：问题✓ 直觉○ 形式化✓ 例子○ 边界✓ 验证○ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
 在 ansible/ 目录执行：./deploy.sh [模式] [环境] [参数]；./deploy.sh --help 查看按场景列出的示例。
 
-### 用法与默认
+### 问题 · 用法与默认
 
-```bash
+~~~bash
 ./deploy.sh [模式] [环境] [参数]
 ./deploy.sh --help
 ./deploy.sh --help --color=always
@@ -348,7 +518,7 @@ cd ansible
 ./deploy.sh verify robots -l robot01
 
 # 环境变量 AUTONOMY_DEPLOY_ENV 可设默认环境，位置参数优先
-```
+~~~
 
 **要点**
 
@@ -359,13 +529,13 @@ cd ansible
 
 两种写法可混用：./deploy.sh build -m autonomy/control -S 与 ./deploy.sh build --module=autonomy/control --test。
 
-### 图 3-1 · 常用参数
+### 形式化 · 图 3-1 常用参数
 
-![常用参数](images/diag_ans_3_1.png)
+![cross-build 在控制机执行，支持构建和颜色参数；style 接收仓库相对路径和报告参数。](images/diag_ans_3_1.png)
+
+**读图结论**：cross-build 在控制机执行，支持构建和颜色参数；style 接收仓库相对路径和报告参数。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：cross-build 在控制机执行，支持构建和颜色参数；style 接收仓库相对路径和报告参数。
 
 **图中要点**：
 
@@ -386,13 +556,13 @@ cd ansible
 | --list-hosts / --list-tasks / --list-tags / --syntax-check | 使用 inventory 的模式 | 列出目标、任务、标签或检查语法 |
 | --private-key / -u / -v | 使用 inventory 的模式 | 指定 SSH 私钥、临时用户或提高日志详细度 |
 
-### 图 3-2 · 预检差异：check / plan / cross-release
+### 形式化 · 图 3-2 预检差异：check / plan / cross-release
 
-![预检差异：check / plan / cross-release](images/diag_ans_3_2.png)
+![plan 通过再发布，能提前发现架构、系统版本、磁盘与 ABI 不匹配。](images/diag_ans_3_2.png)
+
+**读图结论**：plan 通过再发布，能提前发现架构、系统版本、磁盘与 ABI 不匹配。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：plan 通过再发布，能提前发现架构、系统版本、磁盘与 ABI 不匹配。
 
 **图中要点**：
 
@@ -403,9 +573,9 @@ cd ansible
 | cross-release | 要求所选目标声明同一个交叉 Profile，并与发布配置一致 |
 | 模块 plan | 必须提供 --base-artifact；系统安装模式下需要 sudo 读取健康检查点 |
 
-### 先查再执行
+### 形式化 · 先查再执行
 
-```bash
+~~~bash
 # 列出单机或组，确认范围
 ./deploy.sh deploy robots -l robot01 --list-hosts
 ./deploy.sh cross-release staging -l rk3588_robots --list-hosts
@@ -420,7 +590,7 @@ cd ansible
 
 # 临时指定连接凭据
 ./deploy.sh check staging --limit robot01 -u deployer --private-key "$HOME/.ssh/id_ed25519"
-```
+~~~
 
 **要点**
 
@@ -431,13 +601,13 @@ cd ansible
 
 先查再执行是这套流程最省时间的习惯：范围、语法、预检三步都不改目标机。
 
-### 图 3-3 · 颜色与帮助
+### 边界 · 图 3-3 颜色与帮助
 
-![颜色与帮助](images/diag_ans_3_3.png)
+![帮助按场景列出示例，终端标题青色、命令绿色，管道或重定向默认纯文本。](images/diag_ans_3_3.png)
+
+**读图结论**：帮助按场景列出示例，终端标题青色、命令绿色，管道或重定向默认纯文本。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：帮助按场景列出示例，终端标题青色、命令绿色，管道或重定向默认纯文本。
 
 **图中要点**：
 
@@ -448,19 +618,62 @@ cd ansible
 
 ---
 
-## 第 4 章 构建与制品
+### 小结 · 第 3 章复盘：deploy.sh 命令行
 
-*style 门禁 · build 本机/远程 · 模块编译 · release 容器构建*
+**约束 → 设计 → 验证**
+
+| 约束 / 问题 | 设计响应 | 验证方式 |
+|---|---|---|
+| 命令行为可预测 | 默认值 + 参数表 + 帮助 | --help 与图 3-1 核对 |
+| 变更前可预检 | check / plan / cross-release 差异 | 图 3-2 与预检输出核对 |
+
+**常见误解**
+
+- × 不看默认值直接执行 full
+- × 跳过预检，发布后才发现制品版本不对
+
+**验证判据**
+
+- ✓ 运行 --help 并复述默认
+- ✓ 按图 3-2 对比三种预检
+- ✓ 按代码页完成一次先查再执行
+
+**本章总结**
+
+deploy.sh 的第一原则是先查再执行：默认值、参数与预检差异清楚了，发布才可预测。
+
+**遗留问题与待确认**
+
+- 参数组合的完整合法性矩阵以脚本最新实现为准，待确认
+
+**下一章**：[第 4 章 style 门禁与本机 / 远程构建如何产出制品？](#第-4-章-style-门禁与本机--远程构建如何产出制品)
+
+---
+
+## 第 4 章 style 门禁与本机 / 远程构建如何产出制品？
+
+*style 门禁、本机 / 远程 build、模块编译、release 容器构建与失败模式*
+
+| 章节要素 | 内容 |
+|---|---|
+| 本章问题 | style 门禁与本机 / 远程构建如何产出制品？ |
+| 学习目标 | 01. 按顺序通过 style 门禁与构建<br>02. 限制模块编译范围<br>03. 解读 release 容器构建制品 |
+| 前置知识 | 第 3 章 deploy.sh；CMake、colcon 与容器构建基础 |
+| 核心概念 | style 门禁 · 本机 build · 远程 build · 模块编译 · release 与制品 |
+| 机制 | 构建先过 style 门禁，再按本机或 staging 编译机执行；模块编译可裁剪范围，release 用容器构建制品。 |
+| 案例 | 图 4-1 给出 style 门禁，图 4-2 给出只编译指定模块，图 4-3 给出 release 容器构建与制品。 |
+
+> 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 5/6：问题✓ 直觉✓ 形式化✓ 例子✓ 边界✓ 验证○ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
 只想部署到另一台机器用部署步骤；需要编译安装时看本章。
 
-### 图 4-1 · 构建前代码规范：style
+### 问题 · 图 4-1 构建前代码规范：style
 
-![构建前代码规范：style](images/diag_ans_4_1.png)
+![需要统一版本时设置 AUTONOMY_CLANG_FORMAT 与 AUTONOMY_CLANG_FORMAT_VERSION；发布工作流可从同名 GitHub 仓库变量读取预期版本。](images/diag_ans_4_1.png)
+
+**读图结论**：需要统一版本时设置 AUTONOMY_CLANG_FORMAT 与 AUTONOMY_CLANG_FORMAT_VERSION；发布工作流可从同名 GitHub 仓库变量读取预期版本。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：需要统一版本时设置 AUTONOMY_CLANG_FORMAT 与 AUTONOMY_CLANG_FORMAT_VERSION；发布工作流可从同名 GitHub 仓库变量读取预期版本。
 
 **图中要点**：
 
@@ -471,9 +684,9 @@ cd ansible
 - 修复：python3 tools/python/clang_format_sources.py path/to/file.cpp，修完重新运行构建入口。
 - 缓存：只复用已通过且源码、规则和格式化器均未变化的结果；AUTONOMY_STYLE_CACHE=0 强制重查。
 
-### 本机编译
+### 直觉 · 本机编译
 
-```bash
+~~~bash
 cd ansible
 # 编译、测试并安装，不启动服务
 ./deploy.sh build -K \
@@ -483,7 +696,7 @@ cd ansible
 
 # 默认安装到 /opt/autonomy；若它已是制品链接，改用独立前缀
 ./deploy.sh build -K -e autonomy_install_prefix=/opt/autonomy-dev
-```
+~~~
 
 **要点**
 
@@ -494,9 +707,9 @@ cd ansible
 
 本机 build 默认复用构建目录；-S/--test 会运行 CTest，失败或没有注册测试时返回非零。
 
-### 远程编译（staging 编译机）
+### 形式化 · 远程编译（staging 编译机）
 
-```bash
+~~~bash
 # 1) 修改 inventory/staging/hosts.yml 中编译机的地址和用户，保留实际主机别名
 # 2) 先检查，再编译（假设别名 robot01）
 ./deploy.sh check staging -l robot01
@@ -509,7 +722,7 @@ cd ansible
 
 # 固定源码版本
 -e autonomy_repo_version=YOUR_APPROVED_40_CHARACTER_COMMIT
-```
+~~~
 
 **要点**
 
@@ -520,13 +733,13 @@ cd ansible
 
 确认 failed=0；远程编译适合依赖已就绪的 staging 主机。
 
-### 图 4-2 · 只编译指定模块
+### 例子 · 图 4-2 只编译指定模块
 
-![只编译指定模块](images/diag_ans_4_2.png)
+![原生 build 加 -m 只编译；cross-build 同时提供 -m 和 -B 才打包模块更新。](images/diag_ans_4_2.png)
+
+**读图结论**：原生 build 加 -m 只编译；cross-build 同时提供 -m 和 -B 才打包模块更新。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：原生 build 加 -m 只编译；cross-build 同时提供 -m 和 -B 才打包模块更新。
 
 **图中要点**：
 
@@ -537,13 +750,13 @@ cd ansible
 - 直接用 CMake：先 ./ansible/deploy.sh style，再 cmake -S . -B build/selected '-DAUTONOMY_BUILD_MODULES=autolink;autonomy/transform'，再 cmake --build build/selected --parallel。
 - 模块范围：automsgs、autolink、autodriver、autoviz、automanip、autonomy 或 autonomy/<domain>。
 
-### 图 4-3 · release 容器构建与制品
+### 例子 · 图 4-3 release 容器构建与制品
 
-![release 容器构建与制品](images/diag_ans_4_3.png)
+![release、cross-release 和现场 build 在编译前检查所选主机的 SSH、系统、架构、磁盘和所需命令。](images/diag_ans_4_3.png)
+
+**读图结论**：release、cross-release 和现场 build 在编译前检查所选主机的 SSH、系统、架构、磁盘和所需命令。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：release、cross-release 和现场 build 在编译前检查所选主机的 SSH、系统、架构、磁盘和所需命令。
 
 **图中要点**：
 
@@ -556,13 +769,13 @@ cd ansible
 | 默认制品目录 | ~/.autonomy/artifacts/ |
 | release 默认不装依赖 | 目标须已有匹配的运行基线 |
 
-### 图 4-4 · 构建失败模式
+### 边界 · 图 4-4 构建失败模式
 
-![构建失败模式](images/diag_ans_4_4.png)
+![只处理出错的那一步，成功后再继续；分享日志前先脱敏。](images/diag_ans_4_4.png)
+
+**读图结论**：只处理出错的那一步，成功后再继续；分享日志前先脱敏。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：只处理出错的那一步，成功后再继续；分享日志前先脱敏。
 
 **图中要点**：
 
@@ -577,19 +790,62 @@ cd ansible
 
 ---
 
-## 第 5 章 交叉编译与模块发布
+### 小结 · 第 4 章复盘：构建与制品
 
-*cross-build / cross-release · 五个 Profile · sysroot · 缓存 · 基线*
+**约束 → 设计 → 验证**
+
+| 约束 / 问题 | 设计响应 | 验证方式 |
+|---|---|---|
+| 构建前代码合规 | style 门禁 | 图 4-1 检查 |
+| 制品来源可追溯 | 本机 / 远程 build + release 容器 | 图 4-2 / 4-3 与产物核对 |
+
+**常见误解**
+
+- × 跳过 style 直接编译
+- × 漏掉模块依赖只编单个包
+
+**验证判据**
+
+- ✓ 按图 4-1 通过 style 检查
+- ✓ 按图 4-2 只编译一个模块
+- ✓ 按图 4-3 核对一次 release 制品
+
+**本章总结**
+
+构建章的核心是制品可追溯：门禁、构建位置、模块范围与 release 容器共同决定最终交付物。
+
+**遗留问题与待确认**
+
+- staging 编译机的资源与构建时长未量化，待确认
+
+**下一章**：[第 5 章 board 端交付怎样隔离工具链并保持一致？](#第-5-章-board-端交付怎样隔离工具链并保持一致)
+
+---
+
+## 第 5 章 board 端交付怎样隔离工具链并保持一致？
+
+*cross-build / cross-release、五个 Profile、sysroot、缓存、基线与增量发布*
+
+| 章节要素 | 内容 |
+|---|---|
+| 本章问题 | board 端交付怎样隔离工具链并保持一致？ |
+| 学习目标 | 01. 按五个 Profile 准备交叉编译环境<br>02. 说明 sysroot 与缓存的作用<br>03. 选择四种更新方式之一发布模块 |
+| 前置知识 | 第 4 章构建与制品；交叉编译与 sysroot 基础 |
+| 核心概念 | 五个 Profile · sysroot · 缓存 · 基线 · 四种更新方式 |
+| 机制 | cross-build 在控制机用共享 Docker 镜像编译，工具链隔离只允许从 sysroot 取目标产物；cross-release 复用同一构建再走部署流程。 |
+| 案例 | 图 5-1 列出五个交叉 Profile，图 5-2 给出板端交付六阶段，图 5-4 给出四行工具链隔离 CMake，图 5-6 对照四种更新方式。 |
+
+> 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 5/6：问题✓ 直觉✓ 形式化✓ 例子○ 边界✓ 验证✓ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
 cross-build 在控制机用共享 Docker 镜像编译并生成制品；cross-release 先执行同一构建，再调用现有 Ansible 制品部署流程。
 
-### 图 5-1 · 五个交叉 Profile
+### 问题 · 图 5-1 五个交叉 Profile
 
-![五个交叉 Profile](images/diag_ans_5_1.png)
+![在目标的 inventory 或 group_vars 中填写 autonomy_cross_profile，例如 rockchip-rk3588-ubuntu2204。](images/diag_ans_5_1.png)
+
+**读图结论**：在目标的 inventory 或 group_vars 中填写 autonomy_cross_profile，例如 rockchip-rk3588-ubuntu2204。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：在目标的 inventory 或 group_vars 中填写 autonomy_cross_profile，例如 rockchip-rk3588-ubuntu2204。
 
 **图中要点**：
 
@@ -601,17 +857,19 @@ cross-build 在控制机用共享 Docker 镜像编译并生成制品；cross-rel
 | nvidia-orin-nano-jetpack6 | Jetson Orin Nano，JetPack 6 |
 | nvidia-agx-orin-jetpack6 | Jetson AGX Orin，JetPack 6 |
 
-### 图 5-2 · 板端交付六阶段：前四段在控制机，后两段打到目标机
+### 问题 · 图 5-2 板端交付六阶段
 
-![板端交付六阶段：前四段在控制机，后两段打到目标机](images/fig_cross_pipeline.png)
+![前四段在控制机，后两段打到目标机](images/fig_cross_pipeline.png)
+
+**读图结论**：前四段在控制机，后两段打到目标机
 
 *图源：docs/source/02_Installation/images/fig_cross_pipeline.png*
 
 每个交叉 Profile 固定了目标三元组、sysroot、工具链与构建镜像，因此一条命令只对应一个 Profile，但可同时选择该 Profile 下的多台机器人，同一批目标必须使用相同 Profile。交付链分六段：前四段（预检与目标匹配、采集 sysroot、拉取构建镜像、交叉编译与打包）都在控制机完成，cross-build 到此为止只出制品、不改动目标机；后两段（分发与激活、健康检查）由 cross-release 继续推到目标机。这种切分让「编译失败」和「部署失败」天然分开：cross-build 失败与目标机无关，cross-release 失败先看前两段是否用了同一 Profile。
 
-### 准备一次
+### 直觉 · 准备一次
 
-```bash
+~~~bash
 # 1) 从仓库根目录构建共享镜像（或准备带目标工具链的兼容镜像）
 python3 docker/build_docker_x86_64.py
 
@@ -625,7 +883,7 @@ python3 docker/build_docker_x86_64.py
 
 # 3) 在目标 inventory 或 group_vars 填写
 #    autonomy_cross_profile: rockchip-rk3588-ubuntu2204
-```
+~~~
 
 **要点**
 
@@ -636,9 +894,9 @@ python3 docker/build_docker_x86_64.py
 
 目标机预先安装 Autonomy 所需的运行库和 SDK；sysroot 默认缓存于 tools/cross-build/work/sysroots/<profile>。
 
-### 一键命令
+### 直觉 · 一键命令
 
-```bash
+~~~bash
 # 检查 inventory、SSH、目标 OS、ABI 和磁盘（cross-release 内会自动执行）
 ./deploy.sh plan robots -l robot01 --release-config vars/release-cross.yml
 
@@ -656,7 +914,7 @@ python3 docker/build_docker_x86_64.py
 
 # 单独复核当前安装和服务，不重启
 ./deploy.sh verify robots -l robot01
-```
+~~~
 
 **要点**
 
@@ -667,13 +925,13 @@ python3 docker/build_docker_x86_64.py
 
 cross-release 支持 robots 与 staging，默认逐台验证再继续；RK3506 主机部署时会核对 Debian 12 和 armhf。
 
-### 图 5-3 · sysroot 与缓存细节
+### 形式化 · 图 5-3 sysroot 与缓存细节
 
-![sysroot 与缓存细节](images/diag_ans_5_3.png)
+![交叉制品记录目标 Profile、系统版本、ABI 和源码提交，打包时检查目标 ELF；第三方运行库由目标系统提供。](images/diag_ans_5_3.png)
+
+**读图结论**：交叉制品记录目标 Profile、系统版本、ABI 和源码提交，打包时检查目标 ELF；第三方运行库由目标系统提供。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：交叉制品记录目标 Profile、系统版本、ABI 和源码提交，打包时检查目标 ELF；第三方运行库由目标系统提供。
 
 **图中要点**：
 
@@ -684,17 +942,19 @@ cross-release 支持 robots 与 staging，默认逐台验证再继续；RK3506 �
 - 每次发布：使用新的安装目录；省略 --incremental 强制全新交叉构建。
 - 宿主工具：镜像内有多套 Protobuf 工具时，在 build_args 用 -DAUTONOMY_HOST_PROTOC=... 选定宿主版本。
 
-### 图 5-4 · 工具链隔离的四行 CMake：只允许从 sysroot 取目标产物
+### 边界 · 图 5-4 工具链隔离的四行 CMake
 
-![工具链隔离的四行 CMake：只允许从 sysroot 取目标产物](images/fig_toolchain_guards.png)
+![只允许从 sysroot 取目标产物](images/fig_toolchain_guards.png)
+
+**读图结论**：只允许从 sysroot 取目标产物
 
 *图源：docs/source/02_Installation/images/fig_toolchain_guards.png*
 
 交叉编译最容易犯的错是「混进了宿主工具链」：编译看似成功，链接却指向控制机的 glibc 或宿主库，制品到板端才报不可执行。隔离靠 CMake 的四行工具链设置完成——指定目标系统名、限制只从 sysroot 查找库与头文件、指定交叉编译器、禁用宿主库搜索。配套三条运维约定：控制机采集的 sysroot 在文件元数据一致时复用内容摘要，CROSS_BUILD_REHASH_SYSROOT=1 可强制重算；构建缓存放在 tools/cross-build/work/incremental/<profile>/，同一源码目录可跨提交复用，但镜像、sysroot 内容、工具链或 CMake 参数变化时启用新缓存；每次发布使用新的安装目录，省略 --incremental 就强制全新交叉构建。镜像内有多套 Protobuf 工具时，用 -DAUTONOMY_HOST_PROTOC=... 选定宿主版本。
 
-### 增量部署指定模块
+### 边界 · 增量部署指定模块
 
-```bash
+~~~bash
 # 前置：先把 cross-build --incremental 生成的完整制品部署并验收，保留归档
 # 目标机需配置 autonomy_health_probe_argv
 base=/absolute/path/to/current-autonomy.tar.gz
@@ -704,7 +964,7 @@ base=/absolute/path/to/current-autonomy.tar.gz
 
 ./deploy.sh cross-release robots -l robot01 -K \
   --base-artifact "$base" --module automsgs --module autonomy/control
-```
+~~~
 
 **要点**
 
@@ -715,13 +975,13 @@ base=/absolute/path/to/current-autonomy.tar.gz
 
 适用 robots 和 staging；基线与模块构建的 Profile、sysroot 和镜像必须一致。
 
-### 图 5-5 · 模块发布的边界
+### 边界 · 图 5-5 模块发布的边界
 
-![模块发布的边界](images/diag_ans_5_5.png)
+![先生成制品时把 cross-release 换成 cross-build --base-artifact ... --module ...，再按 deploy 用法分发。](images/diag_ans_5_5.png)
+
+**读图结论**：先生成制品时把 cross-release 换成 cross-build --base-artifact ... --module ...，再按 deploy 用法分发。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：先生成制品时把 cross-release 换成 cross-build --base-artifact ... --module ...，再按 deploy 用法分发。
 
 **图中要点**：
 
@@ -735,13 +995,13 @@ base=/absolute/path/to/current-autonomy.tar.gz
 | 首次模块更新 | 完整基线没有模块文件归属记录，不会删除其中的历史文件 |
 | 需完整发布 | 清理完整基线历史文件、更新现场配置或引入不兼容 ABI |
 
-### 图 5-6 · 深入：四种更新方式改什么、不改什么
+### 边界 · 图 5-6 深入：四种更新方式改什么、不改什么
 
-![深入：四种更新方式改什么、不改什么](images/diag_ans_5_6.png)
+![push 与 restart 永远不动服务集合；只有完整部署能改 systemd 单元与现场配置](images/diag_ans_5_6.png)
+
+**读图结论**：push 与 restart 永远不动服务集合；只有完整部署能改 systemd 单元与现场配置
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-push 与 restart 永远不动服务集合；只有完整部署能改 systemd 单元与现场配置
 
 **图解读**：四种更新方式的差别在于「改动边界」：push 只同步配置且有变更才重启，restart 只重启已安装的 systemd 服务，两者都不修改服务集合，因此服务集合一旦变化就必须走完整部署。cross-release --module 是模块增量发布：只替换该模块组的运行时文件并合入基线，保留现场配置与 systemd 单元，前提是活动版本与基线匹配、目标已配置健康探针、Profile/sysroot/镜像一致，且只适用于 robots 与 staging；文件归属记录确保相同模块组再次发布时会删除上次记录但本次不再生成的文件，但第一次模块更新面对的是完整基线、没有归属记录，所以不会删除其中的历史文件。需要清理完整基线历史文件、更新现场配置或引入不兼容 ABI 时，都必须回到完整部署。build -m 只是编译期缩短时间的手段，CMake 自动纳入依赖。
 
@@ -755,9 +1015,9 @@ push 与 restart 永远不动服务集合；只有完整部署能改 systemd 单
 | deploy 完整制品 | 完整分发、激活版本与配置 | — | 服务集合变化、清理完整基线历史文件、更新现场配置或引入不兼容 ABI 时必须走它 |
 | build -m autonomy/control | 只编译指定模块（CMake 自动纳入依赖） | 不涉及分发与目标机 | 开发期缩短编译时间；与 -B 搭配不当会拒绝发布 |
 
-### 分发已有归档
+### 验证 · 分发已有归档
 
-```bash
+~~~bash
 archive=/absolute/path/to/autonomy-artifact.tar.gz
 ./deploy.sh deploy robots -l robot01 -K \
   -e "autonomy_artifact_path=$archive" \
@@ -765,7 +1025,7 @@ archive=/absolute/path/to/autonomy-artifact.tar.gz
 
 # 制品配置了自定义 install_prefix 时再加
 -e autonomy_install_prefix=/your/prefix
-```
+~~~
 
 **要点**
 
@@ -778,19 +1038,62 @@ cross-build 输出中的 autonomy_artifact_path 可直接用于 deploy。
 
 ---
 
-## 第 6 章 发布、滚动与回滚
+### 小结 · 第 5 章复盘：交叉编译与模块发布
 
-*主机锁 · 配置快照 · 版本链接 · 增量分发 · verify*
+**约束 → 设计 → 验证**
+
+| 约束 / 问题 | 设计响应 | 验证方式 |
+|---|---|---|
+| 目标产物只来自 sysroot | 工具链隔离 CMake + 共享 Docker 镜像 | 图 5-1 / 5-4 核对 |
+| 模块发布可回滚 | 四种更新方式 + 基线 | 图 5-6 对照修改范围 |
+
+**常见误解**
+
+- × 让构建系统从宿主环境偷取库
+- × 不更新基线就做增量发布
+
+**验证判据**
+
+- ✓ 按代码页完成一次准备与一键命令
+- ✓ 按图 5-4 检查一次工具链隔离
+- ✓ 按图 5-6 为一种场景选更新方式
+
+**本章总结**
+
+交叉编译的关键是隔离与复用：sysroot 隔离目标产物，缓存与基线保证增量发布不偏离已验证制品。
+
+**遗留问题与待确认**
+
+- 不同目标板的 Profile 参数需按仓库 profile 文件确认，待确认
+
+**下一章**：[第 6 章 失败时如何先自动恢复再人工介入？](#第-6-章-失败时如何先自动恢复再人工介入)
+
+---
+
+## 第 6 章 失败时如何先自动恢复再人工介入？
+
+*主机锁、配置快照、版本链接、增量分发、verify 与回滚*
+
+| 章节要素 | 内容 |
+|---|---|
+| 本章问题 | 失败时如何先自动恢复再人工介入？ |
+| 学习目标 | 01. 复述滚动发布的四道保护<br>02. 按条件触发自动回滚<br>03. 用命令行恢复旧版本或分发增量 |
+| 前置知识 | 第 2–5 章环境、命令行、构建与模块发布 |
+| 核心概念 | 主机锁 · 配置快照 · 版本链接 · 健康探针 · 回滚条件 |
+| 机制 | 发布按主机逐台激活，制品发布、配置推送与服务重启共用 .deployment-lock；失败时按健康探针先自动回滚，不满足条件再人工介入。 |
+| 案例 | 图 6-2 画出四道保护与两条出路，动图 6-4 演示 verify 失败后怎么回滚，图 6-5 列出回滚未发生的排查点。 |
+
+> 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 4/6：问题✓ 直觉○ 形式化✓ 例子✓ 边界✓ 验证○ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
 发布按主机逐台激活（默认一批一台）；制品发布、正式配置推送与服务重启共用目标机的 .deployment-lock。
 
-### 图 6-1 · 滚动发布的四个机制
+### 问题 · 图 6-1 滚动发布的四个机制
 
-![滚动发布的四个机制](images/diag_ans_6_1.png)
+![版本目录在 /opt/autonomy-releases/，配置在 /etc/autonomy，运行数据在 /var/lib/autonomy。](images/diag_ans_6_1.png)
+
+**读图结论**：版本目录在 /opt/autonomy-releases/，配置在 /etc/autonomy，运行数据在 /var/lib/autonomy。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：版本目录在 /opt/autonomy-releases/，配置在 /etc/autonomy，运行数据在 /var/lib/autonomy。
 
 **图中要点**：
 
@@ -801,21 +1104,23 @@ cross-build 输出中的 autonomy_artifact_path 可直接用于 deploy。
 | 失败留存 | 快照下的 failed-config/ | 保留导致健康检查失败的配置 |
 | 版本链接 | /opt/autonomy 与 /opt/autonomy.previous | 激活时切换，旧版保留供回滚 |
 
-### 图 6-2 · 一次发布的四道保护与两条出路：主机锁串行化、快照可回退、版本链接可切换、健康探针做判据
+### 问题 · 图 6-2 一次发布的四道保护与两条出路
 
-![一次发布的四道保护与两条出路：主机锁串行化、快照可回退、版本链接可切换、健康探针做判据](images/ansible_rollback.png)
+![主机锁串行化、快照可回退、版本链接可切换、健康探针做判据；失败时先自动恢复，不满足条件再人工介入。](images/ansible_rollback.png)
+
+**读图结论**：主机锁串行化、快照可回退、版本链接可切换、健康探针做判据；失败时先自动恢复，不满足条件再人工介入。
 
 *自制图：依据 docs/source/02_Installation/10_ansible_ops.md 与 ansible/docs/deployment.md*
 
 把一次发布画成流程，保护点有四个：① 取主机锁（.deployment-lock/owner.json 记录操作类型与 UTC 开始时间，同一台机同时只允许一个变更操作）；② 配置快照（.autonomy-config-* 在推送前保存，无变更则删，有变更才重启服务）；③ 传输校验（SHA-256 校验，临时解压到完整版本目录后再激活）；④ 切换链接（/opt/autonomy 切到新版，旧版留在 /opt/autonomy.previous）。之后重启并跑健康探针（autonomy_health_probe_argv，默认超时 15 秒）。探针通过即期成功：删无变更快照、释放锁、写审计记录、failed=0；探针失败进入恢复分支——该机有上一版健康记录且服务集合与 systemd 单元内容能保持一致时，自动恢复旧制品链接与配置快照并复检；条件不足则停住等人工。人工顺序是 restore_config.py <配置目录> <快照路径> → deploy.sh restart → deploy.sh verify，灰色虚线那一格是提醒：只切 /opt/autonomy.previous 不会恢复 /etc/autonomy。
 
-### 图 6-3 · 滚动发布与回滚判定
+### 形式化 · 图 6-3 滚动发布与回滚判定
 
-![滚动发布与回滚判定](images/diag_ans_6_3.png)
+![若该机有上一版健康记录，且服务集合与 systemd 单元内容能保持一致，控制机会恢复旧制品链接与配置快照并复检。](images/diag_ans_6_3.png)
+
+**读图结论**：若该机有上一版健康记录，且服务集合与 systemd 单元内容能保持一致，控制机会恢复旧制品链接与配置快照并复检。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：若该机有上一版健康记录，且服务集合与 systemd 单元内容能保持一致，控制机会恢复旧制品链接与配置快照并复检。
 
 **图中步骤**：
 
@@ -826,13 +1131,13 @@ cross-build 输出中的 autonomy_artifact_path 可直接用于 deploy。
 5. **失败判定** — 停止后续批次；检查是否有上一版健康记录、服务集合与 systemd 单元是否一致。
 6. **自动恢复** — 条件满足时恢复旧制品链接与配置快照并复检；否则人工处理。
 
-### 图 6-4 · 回滚条件与人工恢复
+### 形式化 · 图 6-4 回滚条件与人工恢复
 
-![回滚条件与人工恢复](images/diag_ans_6_4.png)
+![处理遗留锁前先核对控制机和目标机上是否还有部署任务。](images/diag_ans_6_4.png)
+
+**读图结论**：处理遗留锁前先核对控制机和目标机上是否还有部署任务。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：处理遗留锁前先核对控制机和目标机上是否还有部署任务。
 
 **图中要点**：
 
@@ -843,13 +1148,25 @@ cross-build 输出中的 autonomy_artifact_path 可直接用于 deploy。
 - 失败配置：保存在快照的 failed-config/，供定位问题。
 - 重复部署：重复部署当前已验收的完整制品也会先保护现场配置，失败且满足条件时恢复部署前配置并复检。
 
-### 图 6-5 · 深入：回滚没有发生或恢复后仍异常的原因与动作
+### 形式化 · 动图 6-4 动图：verify 失败之后，回滚怎么走
 
-![深入：回滚没有发生或恢复后仍异常的原因与动作](images/diag_ans_6_5.png)
+![失败不再继续后续批次：先停，再按 restore_config → restart → verify 把旧版拉回来](images/gif_an_rollback.gif)
+
+**读图结论**：失败不再继续后续批次：先停，再按 restore_config → restart → verify 把旧版拉回来
+
+> ▶ 动图（GIF）：PPT 放映时自动循环播放。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
-自动回滚是有条件的；条件不足时停下来等人工，比盲目切回去更安全
+动图按五步走一遍 verify 失败后的回滚：① verify 失败——健康探针超时或版本不符，判定失败，停止后续批次；② 停止后续批次——不再往下发，避免多个节点同时带病运行；③ restore_config.py 恢复快照——roles/artifact/files/restore_config.py <配置目录> <快照路径>，只切版本链接不够，/opt/autonomy.previous 不会恢复 /etc/autonomy；④ deploy.sh restart——按服务单元依次重启；⑤ deploy.sh verify——重新核对版本、服务状态与健康探针。自动恢复的前提：存在上一版健康记录，且服务集合与 systemd 单元一致；条件不足时按这条人工顺序处理。失败配置保留在快照的 failed-config/ 供定位。
+
+### 形式化 · 图 6-5 深入：回滚没有发生或恢复后仍异常的原因与动作
+
+![自动回滚是有条件的；条件不足时停下来等人工，比盲目切回去更安全](images/diag_ans_6_5.png)
+
+**读图结论**：自动回滚是有条件的；条件不足时停下来等人工，比盲目切回去更安全
+
+*自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
 **图解读**：回滚没有自动发生，原因通常是两个条件之一不满足：该机没有上一版健康记录，或者服务集合与 systemd 单元内容无法与旧版保持一致；此时控制机会停在那里等人工处理，不会盲目继续。人工恢复最容易犯的错是只手工切 /opt/autonomy.previous——它不会恢复 /etc/autonomy，正确顺序是先用 roles/artifact/files/restore_config.py <配置目录> <快照路径> 还原配置，再 ./deploy.sh restart，最后 ./deploy.sh verify。导致健康检查失败的配置保留在快照下的 failed-config/ 供定位；重复部署当前已验收的完整制品也会先保护现场配置，失败且满足条件时恢复部署前配置并复检。处理遗留锁之前，先核对控制机和目标机上是否还有部署任务，确认无任务再清理。
 
@@ -862,9 +1179,9 @@ cross-build 输出中的 autonomy_artifact_path 可直接用于 deploy。
 | 只切了版本链接 | 还原了 /opt/autonomy.previous，但 /etc/autonomy 未恢复 | 先 restore_config.py <配置目录> <快照路径>，再 restart、verify | 只改链接就宣称回滚完成，异常依旧 |
 | 遗留 .deployment-lock | owner.json 仍在，部署提示已有任务进行 | 先核对控制机与目标机是否还有部署任务，确认无任务后再清理 | 直接删锁，导致并发发布互相覆盖 |
 
-### 回滚到旧版本
+### 形式化 · 回滚到旧版本
 
-```bash
+~~~bash
 # 1) 在控制机 ~/.autonomy/artifacts/ 放入已验收旧版本的
 #    autonomy.tar.gz 与 autonomy.tar.gz.sha256，先保留当前制品原件
 artifact_dir="$HOME/.autonomy/artifacts"
@@ -877,7 +1194,7 @@ artifact_sha=$(cut -d ' ' -f 1 "$artifact_dir/autonomy.tar.gz.sha256")
   -e "autonomy_artifact_sha256=$artifact_sha"
 
 # 3) 确认 failed=0 后验收目标服务和平台功能
-```
+~~~
 
 **要点**
 
@@ -888,9 +1205,9 @@ artifact_sha=$(cut -d ' ' -f 1 "$artifact_dir/autonomy.tar.gz.sha256")
 
 回滚必须同时恢复版本链接与配置，缺一不可。
 
-### 增量分发
+### 形式化 · 增量分发
 
-```bash
+~~~bash
 # 已有制品用 deploy；需要增量交叉编译并部署用 cross-release
 ./deploy.sh deploy robots -l robot01 -K --incremental
 ./deploy.sh cross-release robots -l robot01 -K --incremental
@@ -900,7 +1217,7 @@ artifact_sha=$(cut -d ' ' -f 1 "$artifact_dir/autonomy.tar.gz.sha256")
 
 # 在 inventory 启用增量传输
 autonomy_artifact_incremental: true
-```
+~~~
 
 **要点**
 
@@ -911,13 +1228,13 @@ autonomy_artifact_incremental: true
 
 现场 build 和原生 release 已复用各自的构建目录。
 
-### 图 6-6 · 日常运维命令
+### 例子 · 图 6-6 日常运维命令
 
-![日常运维命令](images/diag_ans_6_6.png)
+![verify 的输出应包含安装版本、服务状态与已配置探针的结果；三项缺一，说明 inventory 里对应配置没写。](images/diag_ans_6_6.png)
+
+**读图结论**：verify 的输出应包含安装版本、服务状态与已配置探针的结果；三项缺一，说明 inventory 里对应配置没写。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：verify 的输出应包含安装版本、服务状态与已配置探针的结果；三项缺一，说明 inventory 里对应配置没写。
 
 **图中要点**：
 
@@ -929,9 +1246,9 @@ autonomy_artifact_incremental: true
 | 核对版本 | ./deploy.sh verify robots -l robot01 -K -e autonomy_artifact_sha256=<摘要> | 只读核对安装版本、服务与健康探针 |
 | 查看清理候选 | ./deploy.sh verify robots -l robot01 -K -e autonomy_show_release_retention=true | 只读列出历史版本清理候选；正在发布时不列出 |
 
-### 查看目标机状态
+### 例子 · 查看目标机状态
 
-```bash
+~~~bash
 # SSH 登录目标机后
 readlink -f /opt/autonomy
 systemctl status autonomy-task --no-pager
@@ -941,7 +1258,7 @@ journalctl -u autonomy-task -n 100 --no-pager
 /opt/autonomy/bin/autolink --help
 source /opt/autonomy/share/autonomy/environment/library_path.sh
 autolink node list
-```
+~~~
 
 **要点**
 
@@ -952,13 +1269,13 @@ autolink node list
 
 默认发布配置启用 BUILD_TOOLS=ON，同时安装 Autolink 运行库和命令行工具；用户目录安装时把 /opt/autonomy 替换为实际目录。
 
-### 图 6-7 · 发布失败模式
+### 边界 · 图 6-7 发布失败模式
 
-![发布失败模式](images/diag_ans_6_7.png)
+![push 无变化时不重启；需要强制加载配置时执行 restart。](images/diag_ans_6_7.png)
+
+**读图结论**：push 无变化时不重启；需要强制加载配置时执行 restart。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：push 无变化时不重启；需要强制加载配置时执行 restart。
 
 **图中要点**：
 
@@ -974,15 +1291,60 @@ autolink node list
 
 ---
 
-## 第 7 章 CI/CD 与排障
+### 小结 · 第 6 章复盘：发布、滚动与回滚
 
-*GitHub Actions · staging→production · 健康探针 · 当前边界*
+**约束 → 设计 → 验证**
+
+| 约束 / 问题 | 设计响应 | 验证方式 |
+|---|---|---|
+| 发布串行且可恢复 | 主机锁 + 快照 + 版本链接 | 图 6-1 / 6-2 核对 |
+| 失败先自动回滚 | verify 失败触发回滚 + 人工恢复条件 | 动图 6-4 与图 6-5 核对 |
+
+**常见误解**
+
+- × 跳过热节点验证直接发下一台
+- × 没有快照就改配置，失败后无法恢复
+
+**验证判据**
+
+- ✓ 按图 6-3 判断一次滚动发布是否继续
+- ✓ 按代码页执行一次回滚
+- ✓ 按图 6-5 排查一次回滚未发生
+
+**本章总结**
+
+发布的安全来自四道保护：锁串行化、快照可回退、版本链接可切换、健康探针做判据。
+
+**遗留问题与待确认**
+
+- 健康探针的阈值与超时需按服务确认，待确认
+
+**下一章**：[第 7 章 staging 到 production 的晋级凭什么可信？](#第-7-章-staging-到-production-的晋级凭什么可信)
+
+---
+
+## 第 7 章 staging 到 production 的晋级凭什么可信？
+
+*GitHub Actions、staging→production、健康探针、审计保留与当前边界*
+
+| 章节要素 | 内容 |
+|---|---|
+| 本章问题 | staging 到 production 的晋级凭什么可信？ |
+| 学习目标 | 01. 说出 CI 阶段的门禁<br>02. 复述 staging 验收与 production 晋级流程<br>03. 按排障速查定位一次发布失败 |
+| 前置知识 | 第 4–6 章构建、交叉编译与发布回滚 |
+| 核心概念 | CI 工作流 · staging 验收 · production 晋级 · 健康探针 · 当前边界 |
+| 机制 | CI 跑 ansible-lint、语法检查与 Molecule；生产晋级复用 staging 验收过的同一制品，按提交、Profile 与 SHA-256 校验并保留审计。 |
+| 案例 | 图 7-3 给出 staging 验收与 production 晋级流程，图 7-6 给出晋级校验与保留期，图 7-8 标明当前边界。 |
+
+> 阅读路线：问题 → 直觉 → 形式化 → 例子 → 边界 → 验证 → 小结。本章正文覆盖 5/6：问题✓ 直觉✓ 形式化✓ 例子✓ 边界○ 验证✓ 小结✓（✓ 有正文页，○ 未覆盖；小结由章末复盘收口）。
 
 CI 侧有 ansible-lint、语法检查与 Molecule 场景；生产晋级复用 staging 验收过的同一制品，按提交、Profile 与 SHA-256 校验并保留审计。
 
-### 图 7-1 · CI/CD 准备
+### 问题 · 图 7-1 CI/CD 准备
 
-![CI/CD 准备](images/diag_ans_7_1.png)
+![交叉构建需要标签为 autonomy-cross-<profile> 的受信任 Linux runner，预装 Docker、共享构建镜像、clang-format 和对应 sysr…](images/diag_ans_7_1.png)
+
+**读图结论**：交叉构建需要标签为 autonomy-cross-<profile> 的受信任 Linux runner，预装 Docker、共享构建镜像、clang-format 和对应 sysr…
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
 
@@ -998,9 +1360,9 @@ CI 侧有 ansible-lint、语法检查与 Molecule 场景；生产晋级复用 st
 | 4 | 审核 vars/lock.yml：当前生产基线 Ubuntu 22.04，默认不安装依赖；若开启锁定依赖安装，必须先填写精确 APT 版本 |
 | 5 | 在分支保护中启用 Ansible workflow 的必需检查 |
 
-### 健康探针配置示例
+### 问题 · 健康探针配置示例
 
-```yaml
+~~~yaml
 # inventory 中配置目标机只读状态检查，默认超时 15 秒
 autonomy_health_probe_argv:
   - /usr/local/libexec/autonomy-bridge-probe
@@ -1008,7 +1370,7 @@ autonomy_health_probe_argv:
   - /opt/autonomy/bin/autonomy.bridge
   - --target
   - 127.0.0.1:5005
-```
+~~~
 
 **要点**
 
@@ -1019,13 +1381,13 @@ autonomy_health_probe_argv:
 
 系统安装模式下模块 plan 需要 sudo 读取受保护的检查点。
 
-### 图 7-2 · 发布到 staging
+### 直觉 · 图 7-2 发布到 staging
 
-![发布到 staging](images/diag_ans_7_2.png)
+![none 只生成制品，不算 staging 发布；格式门禁失败时可从 workflow 下载 autonomy-style-report。](images/diag_ans_7_2.png)
+
+**读图结论**：none 只生成制品，不算 staging 发布；格式门禁失败时可从 workflow 下载 autonomy-style-report。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：none 只生成制品，不算 staging 发布；格式门禁失败时可从 workflow 下载 autonomy-style-report。
 
 **图中步骤**：
 
@@ -1035,21 +1397,23 @@ autonomy_health_probe_argv:
 4. **选择环境** — artifact_run_id 留空，deploy_environment 选 staging，触发并完成环境审批。
 5. **等待成功** — 等整个 run 成功，再验收目标平台功能；记录该 run 的数字 ID。
 
-### 图 7-3 · staging 验收与 production 晋级流程
+### 形式化 · 图 7-3 CI/CD 晋级：staging 验收一次，production 用同一份制品
 
-![staging 验收与 production 晋级流程](images/diag_ansible_ci.png)
+![制品用 SHA-256 锁定；accepted.json 是晋级凭证，记录提交、架构、交叉 Profile 与摘要](images/diag_ansible_ci.png)
+
+**读图结论**：制品用 SHA-256 锁定；accepted.json 是晋级凭证，记录提交、架构、交叉 Profile 与摘要
 
 *自制图：依据 ansible/docs/ci-cd.md 与 ci-cd 校验规则整理*
 
 CI/CD 分两条泳道。staging 泳道：在 GitHub Actions 选择 Autonomy release → Run workflow，填写完整 40 位小写 SHA 的 revision 与 architecture；artifact_run_id 留空，deploy_environment 选 staging，完成环境审批；等整个 run 成功后再验收目标平台功能，记录该 run 的数字 ID。验收通过生成 accepted.json，记录提交、architecture、cross_profile 与 SHA-256。production 泳道：再次触发工作流，选择与 staging 相同的提交、架构与 cross_profile，填写该 staging run ID；deploy_environment 选 production，limit 填生产目标并提交审批；生产阶段直接下载 staging 验收过的同一制品，核对 run 成功状态与 accepted.json 中的 commit、architecture、cross_profile 与 SHA-256，等整个 run 成功后再做平台验收。晋级校验三要素是同一提交（完整 40 位小写 SHA）、architecture、cross_profile，且在同一发布分支；deploy_environment=none 只生成制品，不算 staging 发布；旧 run 若只有尝试记录 deployment-audit.json 须重新执行 staging 验收；审计记录存在不等于发布成功，不得关闭生产检查绕过失败。保留期默认制品及验收记录 30 天、部署审计 90 天；交叉构建需要标签为 autonomy-cross-<profile> 的受信任 Linux runner，sysroot 放 runner 工具缓存 autonomy-cross/sysroots/<profile>/。回滚时选择已验收旧版本的 staging run、原始提交与架构。
 
-### 图 7-4 · 推广到生产或回滚
+### 形式化 · 图 7-4 推广到生产或回滚
 
-![推广到生产或回滚](images/diag_ans_7_4.png)
+![生产阶段直接下载 staging 验收过的制品，核对 run 成功状态与 accepted.json 中记录的提交、Profile 和 SHA-256。](images/diag_ans_7_4.png)
+
+**读图结论**：生产阶段直接下载 staging 验收过的制品，核对 run 成功状态与 accepted.json 中记录的提交、Profile 和 SHA-256。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：生产阶段直接下载 staging 验收过的制品，核对 run 成功状态与 accepted.json 中记录的提交、Profile 和 SHA-256。
 
 **图中步骤**：
 
@@ -1059,13 +1423,13 @@ CI/CD 分两条泳道。staging 泳道：在 GitHub Actions 选择 Autonomy rele
 4. **验收** — 等整个 run 成功，再做平台验收。
 5. **回滚** — 选择已验收旧版本的 staging run、原始提交和架构。
 
-### 图 7-5 · CI/CD 审计与保留
+### 例子 · 图 7-5 CI/CD 审计与保留
 
-![CI/CD 审计与保留](images/diag_ans_7_5.png)
+![生产晋级复用 staging 验收的同一制品，按提交、Profile 和 SHA-256 校验并保留审计。](images/diag_ans_7_5.png)
+
+**读图结论**：生产晋级复用 staging 验收的同一制品，按提交、Profile 和 SHA-256 校验并保留审计。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：生产晋级复用 staging 验收的同一制品，按提交、Profile 和 SHA-256 校验并保留审计。
 
 **图中要点**：
 
@@ -1076,13 +1440,13 @@ CI/CD 分两条泳道。staging 泳道：在 GitHub Actions 选择 Autonomy rele
 - 生产被拒：按 CI/CD 使用成功 staging run、相同提交和架构；审计存在不等于发布成功。
 - 不要绕过：不要关闭生产检查来绕过失败；锁定依赖安装需要精确 APT pins，runner、网络、审批和 secrets 也必须已配置。
 
-### 图 7-6 · 深入：CI/CD 晋级校验与保留期
+### 验证 · 图 7-6 深入：CI/CD 晋级校验与保留期
 
-![深入：CI/CD 晋级校验与保留期](images/diag_ans_7_6.png)
+![生产阶段复用 staging 验收过的同一制品；审计记录存在 ≠ 发布成功](images/diag_ans_7_6.png)
+
+**读图结论**：生产阶段复用 staging 验收过的同一制品；审计记录存在 ≠ 发布成功
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-生产阶段复用 staging 验收过的同一制品；审计记录存在 ≠ 发布成功
 
 **图解读**：生产晋级不是重新构建，而是复用 staging 验收过的同一制品：生产阶段直接下载该制品，核对 staging run 的成功状态，以及 accepted.json 中记录的提交、Profile 与 SHA-256；三要素——提交（完整 40 位小写 SHA）、architecture、cross_profile——必须与 staging 相同且在同一发布分支。旧 run 若只有尝试记录 deployment-audit.json，不能作为验收依据，必须重新执行 staging 验收。部署工具和 inventory 来自当前发布工作流的提交，审计同时记录制品与部署工具的提交；审计记录存在不等于发布成功。保留期默认为制品及验收记录 30 天、部署审计 90 天；deploy_environment=none 只生成制品不算 staging 发布；交叉构建需要标签为 autonomy-cross-<profile> 的受信任 Linux runner。失败时停止后续批次并按部署指南条件恢复失败主机，不要关闭生产检查来绕过失败。
 
@@ -1097,13 +1461,13 @@ CI/CD 分两条泳道。staging 泳道：在 GitHub Actions 选择 Autonomy rele
 | 审计记录内容 | 部署工具与 inventory 来自当前发布工作流提交；审计同时记录制品与部署工具的提交 | 审计链不完整，需重跑发布 |
 | 失败与底线 | 失败时停止后续批次，按部署指南条件恢复失败主机 | 不得关闭生产检查来绕过失败 |
 
-### 图 7-7 · 排障速查
+### 验证 · 图 7-7 排障速查
 
-![排障速查](images/diag_ans_7_7.png)
+![只处理出错的那一步，成功后再继续部署步骤。](images/diag_ans_7_7.png)
+
+**读图结论**：只处理出错的那一步，成功后再继续部署步骤。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：只处理出错的那一步，成功后再继续部署步骤。
 
 **图中要点**：
 
@@ -1116,13 +1480,13 @@ CI/CD 分两条泳道。staging 泳道：在 GitHub Actions 选择 Autonomy rele
 | 服务启动失败 | 配置权限、二进制或动态库 | systemctl status / journalctl / readlink -f /opt/autonomy |
 | production 发布被拒绝 | staging run、提交或架构不匹配 | 使用成功 staging run 与相同提交和架构 |
 
-### 图 7-8 · 当前边界
+### 验证 · 图 7-8 当前边界
 
-![当前边界](images/diag_ans_7_8.png)
+![当前边界决定了文档中哪些结论可以直接引用、哪些需要标注待确认。](images/diag_ans_7_8.png)
+
+**读图结论**：当前边界决定了文档中哪些结论可以直接引用、哪些需要标注待确认。
 
 *自制图：依据 docs/source/02_Installation 与 ansible 源码整理*
-
-**图解读**：当前边界决定了文档中哪些结论可以直接引用、哪些需要标注待确认。
 
 > 隔离回归已覆盖模块编译、差分、错误基线拒绝和探针失败恢复；真实 ARM 构建、板端 systemd 和 GitHub Actions 生产发布仍待验收。
 
@@ -1134,7 +1498,37 @@ CI/CD 分两条泳道。staging 泳道：在 GitHub Actions 选择 Autonomy rele
 
 ---
 
-## 总结与下一步
+### 小结 · 第 7 章复盘：CI/CD 与排障
+
+**约束 → 设计 → 验证**
+
+| 约束 / 问题 | 设计响应 | 验证方式 |
+|---|---|---|
+| 晋级制品与验收一致 | 复用 staging 制品 + 提交 / Profile / SHA-256 校验 | 图 7-3 / 7-6 核对 |
+| 发布过程可审计 | CI 审计与保留 + 健康探针 | 图 7-5 / 7-6 核对 |
+
+**常见误解**
+
+- × 在 production 重新构建制品
+- × 跳过 staging 验收直接晋级
+
+**验证判据**
+
+- ✓ 按图 7-3 复述晋级流程
+- ✓ 按图 7-6 核对三项校验
+- ✓ 按图 7-7 排障速查处理一次失败
+
+**本章总结**
+
+CI/CD 的可信来自复用同一制品与可审计的校验；staging 验收不是形式，而是 production 晋级的前提。
+
+**遗留问题与待确认**
+
+- CI 运行时长、保留期与当前未覆盖项以图 7-6 / 7-8 为准，部分边界待确认
+
+---
+
+## 全册复盘：下一步做什么？
 
 - 一个入口 deploy.sh、十二种模式、五套环境：只读三步 style/check/plan 先跑，发布类默认 robots，其余默认本机
 - 目录分工：inventory 五套环境、vars 三份发布配置、playbooks 编排、roles 以 openbot.autonomy_ops Collection 复用
@@ -1142,6 +1536,8 @@ CI/CD 分两条泳道。staging 泳道：在 GitHub Actions 选择 Autonomy rele
 - 交叉发布：五个 Profile 覆盖 RK3588/RK3506/Jetson Orin；sysroot 采集与增量缓存，模块增量发布保留现场配置与 systemd 单元
 - 滚动发布：逐台激活，.deployment-lock 主机锁、.autonomy-config-* 快照、/opt/autonomy 与 previous 链接；回滚要同时恢复链接与配置
 - CI/CD：staging 验收后同一制品晋级 production，按提交、Profile、SHA-256 校验并保留审计；真实 ARM 构建与生产发布仍待验收
+
+学完本册后，按各章末的遗留问题与验证清单回到仓库复跑一遍。
 
 ---
 
@@ -1176,4 +1572,4 @@ cd ansible
 
 ---
 
-*本教程由 Autonomy 文档与源码整理生成，配套 PPT 见同目录文件。*
+*本教材由 Autonomy 文档与源码整理生成，配套 PPT 见同目录文件；设计系统见 tokens.py（v3.0-textbook）。*
